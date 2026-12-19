@@ -73,7 +73,7 @@ $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#loginBtn').click()};
 $('#logout').onclick=()=>{sessionStorage.removeItem('spsPw');location.reload()};
 if(PW)login(PW).then(j=>j.ok&&start(j)).catch(()=>{});
 async function start(j){$('#loginBox').style.display='none';$('#app').style.display='block';
- if(!j.configured)msg('⚠️ সার্ভার সেটিং অসম্পূর্ণ (GITHUB_TOKEN) – সেভ কাজ করবে না','#b42323');
+ if(!j.configured)msg('⚠️ সার্ভার সেটিং অসম্পূর্ণ (KV) – সেভ কাজ করবে না','#b42323');
  const nc='?v='+Date.now();
  [D.products,D.reviews,D.settings]=await Promise.all(['products','reviews','settings'].map(n=>fetch('/data/'+n+'.json'+nc).then(r=>r.json())));
  draw()}
@@ -127,7 +127,7 @@ document.addEventListener('change',async e=>{const el=e.target;if(!el.dataset.im
  const max=kind==='reviews'?1100:800;const bmp=await createImageBitmap(el.files[0]);const sc=Math.min(1,max/Math.max(bmp.width,bmp.height));
  const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
  const url=c.toDataURL('image/webp',.82);const o=D[kind][+i];
- const base=kind==='products'?slug(o.name_en||o.id):'review';const path=`images/${kind}/${base}-${Date.now().toString(36)}.webp`;
+ const base=kind==='products'?slug(o.name_en||o.id):'review';const path=`images/u/${kind}-${base}-${Date.now().toString(36)}.webp`;
  imgs=imgs.filter(x=>x.ref!==o);imgs.push({ref:o,path,b64:url.split(',')[1]});o.image=url;o._path=path;dirty=true;draw();msg('ছবি যোগ হয়েছে – সেভ করতে ভুলবেন না','#b7791f')});
 $('#saveBtn').onclick=async()=>{
  for(const p of D.products){if(!p.name_bn&&!p.name_en){msg('প্রতিটি পণ্যের নাম দিন','#b42323');return}if(!p.id)p.id=slug(p.name_en||p.name_bn)+'-'+Date.now().toString(36).slice(-4)}
