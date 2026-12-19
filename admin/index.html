@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Smart Pet Shop BD</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../assets/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--choco:#2a1608;--brown:#4a2512;--gold:#c9952b;--goldl:#f6dc95;--cream:#fff6e6;--pink:#e83e7a;--leaf:#5c9a3c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hind Siliguri',system-ui,sans-serif;background:var(--cream);color:var(--brown);min-height:100vh}
+button{font:inherit;cursor:pointer;border:0}
+input,textarea,select{font:inherit;width:100%;padding:9px 12px;border:1.5px solid #e6cfa8;border-radius:10px;background:#fff;color:var(--brown)}
+textarea{min-height:60px;resize:vertical}
+label{font-size:.82rem;font-weight:600;color:#7a5a40;display:block;margin:6px 0 3px}
+.top{background:linear-gradient(110deg,#0b0602,#2b1a06 40%,#6b4c10 80%,#c4921f);color:#fff;padding:14px 4%;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
+.top img{width:44px}.top b{font-size:1.15rem}.top .sp{flex:1}
+.b{padding:10px 18px;border-radius:99px;font-weight:700}
+.b-gold{background:linear-gradient(135deg,var(--goldl),var(--gold));color:var(--choco)}
+.b-pink{background:var(--pink);color:#fff}.b-ghost{background:#ffffff22;color:#fff}.b-line{background:#fff;border:1.5px solid #e6cfa8;color:var(--brown)}
+.b-red{background:#fde2e2;color:#b42323}
+.wrap{width:min(1100px,94%);margin:24px auto 120px}
+.login{max-width:380px;margin:12vh auto;background:#fff;padding:34px;border-radius:24px;box-shadow:0 20px 50px -25px #4a251299;text-align:center}
+.login img{width:130px;margin:0 auto 10px}
+.tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.tabs button{padding:10px 18px;border-radius:99px;background:#fff;border:1.5px solid #e6cfa8;font-weight:700;color:var(--brown)}
+.tabs button.on{background:var(--brown);color:var(--goldl);border-color:var(--brown)}
+.item{background:#fff;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 10px 30px -22px #4a251299;display:grid;grid-template-columns:120px 1fr;gap:16px}
+.item .img{width:120px;height:120px;border-radius:14px;background:#f7ead3 center/cover;display:grid;place-items:center;font-size:.8rem;color:#9a7a5a;text-align:center;cursor:pointer;border:2px dashed #e6cfa8;position:relative;overflow:hidden}
+.item .img input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.f{display:grid;grid-template-columns:repeat(4,1fr);gap:0 12px}
+.f .w2{grid-column:span 2}.f .w4{grid-column:1/-1}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.chk{display:flex;gap:6px;align-items:center;font-weight:600;font-size:.9rem}.chk input{width:auto}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fffffff0;backdrop-filter:blur(8px);border-top:1px solid #eed9b6;padding:12px 4%;display:flex;gap:12px;align-items:center;justify-content:flex-end;z-index:10}
+#msg{flex:1;font-weight:600}
+.hint{background:#fff3d6;border:1px solid #f0d79a;border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:.92rem}
+@media(max-width:700px){.item{grid-template-columns:1fr}.f{grid-template-columns:1fr 1fr}.f .w2{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="loginBox" class="login">
+  <img src="../assets/logo.webp" alt="">
+  <h2>অ্যাডমিন প্যানেল</h2><p style="margin:6px 0 16px;color:#8b6a50">পাসওয়ার্ড দিয়ে ঢুকুন</p>
+  <input type="password" id="pw" placeholder="পাসওয়ার্ড" autocomplete="current-password">
+  <button class="b b-gold" style="width:100%;margin-top:12px" id="loginBtn">লগইন</button>
+  <p id="lmsg" style="margin-top:10px;color:#b42323"></p>
+</div>
+
+<div id="app" style="display:none">
+  <div class="top"><img src="../assets/logo-sm.webp" alt=""><b>Smart Pet Shop BD – Admin</b><span class="sp"></span><a class="b b-ghost" href="../" target="_blank">সাইট দেখুন ↗</a><button class="b b-ghost" id="logout">লগআউট</button></div>
+  <div class="wrap">
+    <div class="tabs"><button data-tab="products" class="on">🛍️ পণ্য ও দাম</button><button data-tab="reviews">⭐ রিভিউ</button><button data-tab="settings">⚙️ যোগাযোগ তথ্য</button></div>
+    <div class="hint">✏️ যেকোনো কিছু বদলান, তারপর নিচের <b>“সেভ করুন”</b> বাটনে চাপ দিন। ১–২ মিনিট পর সাইটে নতুন তথ্য দেখা যাবে। ছবি দিতে ছবির বক্সে চাপ দিন।</div>
+    <div class="row" id="ptools" style="margin:0 0 14px"><input id="fq" placeholder="🔍 পণ্যের নাম/ব্র্যান্ড লিখে খুঁজুন" style="flex:2;min-width:200px"><select id="fc" style="flex:1;min-width:150px"></select><select id="fs" style="flex:1;min-width:130px"><option value="">সব স্টক</option><option value="in">স্টকে আছে</option><option value="low">স্টক কম</option><option value="out">স্টক আউট</option></select></div>
+    <div id="pane"></div><div style="text-align:center"><button class="b b-line" id="morep" style="display:none">আরও দেখুন</button></div>
+  </div>
+  <div class="bar"><span id="msg"></span><button class="b b-line" id="addBtn">+ নতুন যোগ করুন</button><button class="b b-pink" id="saveBtn">💾 সেভ করুন</button></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let PW=sessionStorage.getItem('spsPw')||'',D={products:[],reviews:[],settings:{}},tab='products',imgs=[],dirty=false;
+const CATS={food:'ক্যাট ফুড',treats:'ট্রিটস',litter:'ক্যাট লিটার',toys:'খেলনা',scratch:'স্ক্র্যাচার',beds:'বেড ও হাউস',groom:'গ্রুমিং',bath:'শ্যাম্পু ও গোসল',bowls:'বাটি ও ফিডার',collar:'কলার ও হারনেস',health:'স্বাস্থ্য ও ভিটামিন',travel:'ক্যারিয়ার ও ব্যাগ'};
+let fq='',fc='',lim=30;
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const slug=s=>(s||'item').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||('item-'+Date.now());
+async function login(p){const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:p})});return r.json()}
+$('#loginBtn').onclick=async()=>{$('#lmsg').textContent='';const p=$('#pw').value;const j=await login(p).catch(()=>({ok:false}));
+ if(j.ok){PW=p;sessionStorage.setItem('spsPw',p);start(j)}else $('#lmsg').textContent='ভুল পাসওয়ার্ড'};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#loginBtn').click()};
+$('#logout').onclick=()=>{sessionStorage.removeItem('spsPw');location.reload()};
+if(PW)login(PW).then(j=>j.ok&&start(j)).catch(()=>{});
+async function start(j){$('#loginBox').style.display='none';$('#app').style.display='block';
+ if(!j.configured)msg('⚠️ সার্ভার সেটিং অসম্পূর্ণ (GITHUB_TOKEN) – সেভ কাজ করবে না','#b42323');
+ const nc='?v='+Date.now();
+ [D.products,D.reviews,D.settings]=await Promise.all(['products','reviews','settings'].map(n=>fetch('/data/'+n+'.json'+nc).then(r=>r.json())));
+ draw()}
+$$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#addBtn').style.display=tab==='settings'?'none':'';draw()});
+function msg(t,c){$('#msg').textContent=t;$('#msg').style.color=c||'var(--leaf)'}
+function imgBox(src,i,kind){return `<div class="img" style="${src?`background-image:url('${src.startsWith('data:')||src.startsWith('http')?src:'/'+src}')`:''}">${src?'':'📷<br>ছবি দিন'}<input type="file" accept="image/*" data-img="${kind}:${i}"></div>`}
+function draw(){const P=$('#pane');
+ $('#ptools').style.display=tab==='products'?'':'none';$('#morep').style.display='none';
+ if(tab==='products'){const q=fq.toLowerCase(),fs=$('#fs').value;
+  const idx=D.products.map((p,i)=>i).filter(i=>{const p=D.products[i];const st=p.stock===false?'out':p.low?'low':'in';return (!fc||p.cat===fc)&&(!fs||fs===st)&&(!q||[p.name_en,p.name_bn,p.brand].join(' ').toLowerCase().includes(q))});
+  $('#morep').style.display=idx.length>lim?'':'none';$('#morep').textContent='আরও দেখুন ('+(idx.length-lim)+')';
+  P.innerHTML=`<p style="margin-bottom:10px;color:#8b6a50">মোট ${idx.length}টি পণ্য</p>`+idx.slice(0,lim).map(i=>{const p=D.products[i];return `<div class="item">${imgBox(p.image,i,'products')}<div class="f">
+  <div class="w2"><label>নাম (বাংলা)</label><input data-k="name_bn" data-i="${i}" value="${esc(p.name_bn)}"></div>
+  <div class="w2"><label>Name (English)</label><input data-k="name_en" data-i="${i}" value="${esc(p.name_en)}"></div>
+  <div><label>দাম (৳)</label><input type="number" data-k="price" data-i="${i}" value="${p.price||0}"></div>
+  <div><label>আগের দাম (৳, না থাকলে 0)</label><input type="number" data-k="old" data-i="${i}" value="${p.old||0}"></div>
+  <div><label>ক্যাটাগরি</label><select data-k="cat" data-i="${i}">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${p.cat===k?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div><label>ব্র্যান্ড</label><input data-k="brand" data-i="${i}" value="${esc(p.brand)}"></div>
+  <div><label>সাইজ/ওজন</label><input data-k="size" data-i="${i}" value="${esc(p.size)}"></div>
+  <div class="w2"><label>বিবরণ (বাংলা)</label><textarea data-k="desc_bn" data-i="${i}">${esc(p.desc_bn)}</textarea></div>
+  <div class="w2"><label>Description (English)</label><textarea data-k="desc_en" data-i="${i}">${esc(p.desc_en)}</textarea></div>
+  <div><label>স্টক</label><select data-st="${i}"><option value="in" ${p.stock!==false&&!p.low?'selected':''}>স্টকে আছে</option><option value="low" ${p.low&&p.stock!==false?'selected':''}>স্টক কম</option><option value="out" ${p.stock===false?'selected':''}>স্টক আউট</option></select></div>
+  <div><label>কতটি আছে</label><input type="number" data-k="qty" data-i="${i}" value="${p.qty||0}"></div>
+  <div class="w4 row">
+  <label class="chk"><input type="checkbox" data-k="featured" data-i="${i}" ${p.featured?'checked':''}> উপরে দেখাও</label>
+  <span style="flex:1"></span><button class="b b-red" data-del="${i}">🗑 মুছুন</button></div></div></div>`}).join('')}
+ if(tab==='reviews')P.innerHTML=D.reviews.map((r,i)=>`<div class="item">${imgBox(r.image,i,'reviews')}<div class="f">
+  <div class="w2"><label>কাস্টমারের নাম</label><input data-k="name" data-i="${i}" value="${esc(r.name)}"></div>
+  <div><label>স্টার (১-৫)</label><input type="number" min="1" max="5" data-k="stars" data-i="${i}" value="${r.stars||5}"></div><div></div>
+  <div class="w2"><label>রিভিউ (বাংলা)</label><textarea data-k="text_bn" data-i="${i}">${esc(r.text_bn)}</textarea></div>
+  <div class="w2"><label>Review (English)</label><textarea data-k="text_en" data-i="${i}">${esc(r.text_en)}</textarea></div>
+  <div class="w4 row"><span style="flex:1;font-size:.85rem;color:#8b6a50">Happy Customer স্ক্রিনশট দিতে বাম পাশের ছবির বক্সে চাপ দিন</span><button class="b b-red" data-del="${i}">🗑 মুছুন</button></div></div></div>`).join('');
+ if(tab==='settings'){const s=D.settings;const F=(k,l)=>`<div class="w2"><label>${l}</label><input data-s="${k}" value="${esc(s[k])}"></div>`;
+  P.innerHTML=`<div class="item" style="grid-template-columns:1fr"><div class="f">${F('phone','ফোন নম্বর (দেখানোর জন্য)')}${F('whatsapp','WhatsApp নম্বর (880 দিয়ে শুরু)')}${F('messenger','Messenger ইউজারনেম (m.me/ এর পরের অংশ)')}${F('facebook','ফেসবুক পেজ লিংক')}${F('address_bn','ঠিকানা (বাংলা)')}${F('address_en','Address (English)')}${F('hours_bn','খোলার সময় (বাংলা)')}${F('hours_en','Opening hours (English)')}${F('email','ইমেইল')}</div></div>`}
+}
+document.addEventListener('input',e=>{const el=e.target;
+ if(el.id==='fq'){fq=el.value;lim=30;draw();setTimeout(()=>{const f=$('#fq');f.focus();f.setSelectionRange(f.value.length,f.value.length)});return}
+ if(el.dataset.st!==undefined){const o=D.products[+el.dataset.st];o.stock=el.value!=='out';o.low=el.value==='low';dirty=true;msg('অসংরক্ষিত পরিবর্তন আছে…','#b7791f');return}
+ if(el.dataset.s!==undefined){D.settings[el.dataset.s]=el.value;dirty=true;return}
+ if(el.dataset.k===undefined)return;const o=D[tab][+el.dataset.i],k=el.dataset.k;
+ o[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;dirty=true;msg('অসংরক্ষিত পরিবর্তন আছে…','#b7791f')});
+document.addEventListener('click',e=>{const d=e.target.closest('[data-del]'),m=e.target.closest('[data-mv]');
+ if(d&&confirm('মুছে ফেলবেন?')){D[tab].splice(+d.dataset.del,1);dirty=true;draw()}
+ if(m){const i=+m.dataset.mv,a=D[tab];[a[i-1],a[i]]=[a[i],a[i-1]];dirty=true;draw()}});
+$('#fc').innerHTML='<option value="">সব ক্যাটাগরি</option>'+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#fc').onchange=e=>{fc=e.target.value;lim=30;draw()};$('#fs').onchange=()=>{lim=30;draw()};$('#morep').onclick=()=>{lim+=30;draw()};
+$('#addBtn').onclick=()=>{if(tab==='products')D.products.unshift({id:'',cat:'food',brand:'',name_bn:'',name_en:'',desc_bn:'',desc_en:'',size:'',price:0,old:0,image:'',stock:true,featured:false});
+ else D.reviews.unshift({name:'Happy Customer',text_bn:'',text_en:'',image:'',stars:5});dirty=true;draw();scrollTo(0,0)};
+document.addEventListener('change',async e=>{const el=e.target;if(!el.dataset.img||!el.files[0])return;const [kind,i]=el.dataset.img.split(':');
+ msg('ছবি প্রস্তুত হচ্ছে…','#b7791f');
+ const max=kind==='reviews'?1100:800;const bmp=await createImageBitmap(el.files[0]);const sc=Math.min(1,max/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+ const url=c.toDataURL('image/webp',.82);const o=D[kind][+i];
+ const base=kind==='products'?slug(o.name_en||o.id):'review';const path=`images/${kind}/${base}-${Date.now().toString(36)}.webp`;
+ imgs=imgs.filter(x=>x.ref!==o);imgs.push({ref:o,path,b64:url.split(',')[1]});o.image=url;o._path=path;dirty=true;draw();msg('ছবি যোগ হয়েছে – সেভ করতে ভুলবেন না','#b7791f')});
+$('#saveBtn').onclick=async()=>{
+ for(const p of D.products){if(!p.name_bn&&!p.name_en){msg('প্রতিটি পণ্যের নাম দিন','#b42323');return}if(!p.id)p.id=slug(p.name_en||p.name_bn)+'-'+Date.now().toString(36).slice(-4)}
+ const clean=a=>a.map(o=>{const x={...o};if(x._path){x.image=x._path;delete x._path}return x});
+ const body={password:PW,message:'Admin update',files:{'data/products.json':JSON.stringify(clean(D.products),null,1),'data/reviews.json':JSON.stringify(clean(D.reviews),null,1),'data/settings.json':JSON.stringify(D.settings,null,1)},
+  images:imgs.filter(x=>[...D.products,...D.reviews].includes(x.ref)).map(({path,b64})=>({path,b64}))};
+ $('#saveBtn').disabled=true;msg('সেভ হচ্ছে…','#b7791f');
+ try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+  if(j.ok){msg('✅ সেভ হয়েছে! ১–২ মিনিটের মধ্যে সাইটে দেখা যাবে।');imgs=[];dirty=false;
+   D.products=clean(D.products);D.reviews=clean(D.reviews);draw()}
+  else msg('❌ সেভ হয়নি: '+(j.error||r.status),'#b42323')}catch(err){msg('❌ ইন্টারনেট সমস্যা, আবার চেষ্টা করুন','#b42323')}
+ $('#saveBtn').disabled=false};
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+</script>
+</body>
+</html>
