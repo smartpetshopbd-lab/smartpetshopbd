@@ -20,9 +20,19 @@ export const clientId = env => String(env.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID |
 export const googleOn = env => !!clientId(env);
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const secretOf = env => String(env.SESSION_SECRET || env.ADMIN_PASSWORD || '');
+// Session signing key: SESSION_SECRET / ADMIN_PASSWORD if set, otherwise a random key kept in KV (created once).
+async function secretOf(env) {
+  const s = String(env.SESSION_SECRET || env.ADMIN_PASSWORD || '');
+  if (s) return s;
+  if (!env.DATA) return '';
+  let k = await env.DATA.get('sys:session_secret');
+  if (!k) { k = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join(''); await env.DATA.put('sys:session_secret', k); }
+  return k;
+}
 async function hmac(env, data) {
-  const key = await crypto.subtle.importKey('raw', enc.encode('spsb:' + secretOf(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sec = await secretOf(env);
+  if (!sec) throw new Error('no session secret (set SESSION_SECRET or bind KV DATA)');
+  const key = await crypto.subtle.importKey('raw', enc.encode('spsb:' + sec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64u(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
 
@@ -36,9 +46,10 @@ export function sessionCookie(v, maxAge = 30 * 86400) {
 }
 async function readSession(env, request) {
   const m = (request.headers.get('cookie') || '').match(new RegExp(COOKIE + '=([^;]+)'));
-  if (!m || !secretOf(env)) return null;
+  if (!m) return null;
   const [body, sig] = m[1].split('.');
-  if (!body || !sig || sig !== await hmac(env, body)) return null;
+  let good = ''; try { good = await hmac(env, body || ''); } catch (e) { return null; }
+  if (!body || !sig || sig !== good) return null;
   try {
     const u = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
     return u.exp > Date.now() ? u : null;
