@@ -807,22 +807,23 @@ function showLogin() {
   const cfg = ST.cfg;
   if (cfg.google) {
     $('#pwbox').classList.add('hidden');
+    // Button only: an outstanding One Tap/FedCM prompt blocks the button's own sign-in request.
     const init = () => {
-      google.accounts.id.initialize({ client_id: cfg.clientId, callback: onGoogle, auto_select: true, use_fedcm_for_prompt: true, itp_support: true, login_hint: OWNER });
+      if (!window._gsiReady) { google.accounts.id.initialize({ client_id: cfg.clientId, callback: onGoogle, ux_mode: 'popup', login_hint: OWNER }); window._gsiReady = true; }
+      $('#gbox').innerHTML = '';
       google.accounts.id.renderButton($('#gbox'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'bn', width: 300 });
-      google.accounts.id.prompt();
     };
-    if (window.google && google.accounts) init(); else { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = init; s.onerror = () => $('#lerr').textContent = 'Google লোড হলো না, ইন্টারনেট দেখুন'; document.head.appendChild(s); }
+    if (window.google && google.accounts) init(); else if (!window._gsiLoading) { window._gsiLoading = true; const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = init; s.onerror = () => $('#lerr').textContent = 'Google লোড হলো না, ইন্টারনেট দেখুন'; document.head.appendChild(s); }
   } else {
     $('#gbox').innerHTML = '<button class="btn wide" disabled style="opacity:.6">🔐 Google দিয়ে লগইন (সেটআপ বাকি)</button>';
     $('#pwbox').classList.remove('hidden');
   }
 }
 async function onGoogle(resp) {
-  $('#lerr').textContent = '';
+  $('#lerr').textContent = '⏳ লগইন হচ্ছে…';
   try { const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) }); const j = await r.json();
     if (!j.ok) { $('#lerr').textContent = j.error === 'not allowed' ? `${j.email} অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : 'লগইন হলো না, আবার চেষ্টা করুন'; if (window.google) google.accounts.id.disableAutoSelect(); return; }
-    ST.user = j.user; start();
+    ST.user = j.user; $('#lerr').textContent = ''; start();
   } catch (e) { $('#lerr').textContent = 'নেটওয়ার্ক সমস্যা'; }
 }
 $('#pwBtn').onclick = async () => { const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('#pw').value }) }); const j = await r.json().catch(() => ({})); if (j.ok) { ST.user = j.user; start(); } else $('#lerr').textContent = 'পাসওয়ার্ড ভুল'; };
