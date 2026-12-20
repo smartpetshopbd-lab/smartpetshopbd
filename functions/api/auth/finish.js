@@ -5,8 +5,18 @@ const clear = 'spsb_state=x; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max
 export async function onRequestPost({ request, env }) {
   if (!googleOn(env)) return json({ ok: false, error: 'config' }, 400);
   let b = {}; try { b = await request.json(); } catch (e) {}
-  const ck = (request.headers.get('cookie') || '').match(/spsb_state=([a-f0-9]{32})\.([a-z0-9]+)/);
-  if (!ck || ck[1] !== String(b.state || '')) return json({ ok: false, error: 'state' }, 400, { 'set-cookie': clear });
+  // The sign-in attempt is remembered on the server (works across browsers); the cookie is a fallback.
+  const st = String(b.state || '');
+  let ck = null;
+  if (/^[a-f0-9]{32}$/.test(st) && env.DATA) {
+    const target = await env.DATA.get('authstate:' + st);
+    if (target) { await env.DATA.delete('authstate:' + st); ck = [null, st, target]; }
+  }
+  if (!ck) {
+    const c = (request.headers.get('cookie') || '').match(/spsb_state=([a-f0-9]{32})\.([a-z0-9]+)/);
+    if (c && c[1] === st) ck = c;
+  }
+  if (!ck) return json({ ok: false, error: 'state' }, 400, { 'set-cookie': clear });
   const v = await verifyGoogle(env, String(b.id_token || ''), ck[1]);
   if (!v.ok) return json({ ok: false, error: v.error === 'not allowed' ? 'notallowed' : 'invalid', email: v.email }, 403, { 'set-cookie': clear });
   let s; try { s = await makeSession(env, v.user); } catch (e) { return json({ ok: false, error: 'nosession' }, 500); }
