@@ -10,6 +10,7 @@ export async function onRequestPost({ request, env }) {
   if (ck && ck[1] !== form.get('g_csrf_token')) return back(request.url, 'csrf');
   const v = await verifyGoogle(env, String(form.get('credential') || ''));
   if (!v.ok) return back(request.url, v.error === 'not allowed' ? 'notallowed' : 'invalid');
-  return back(request.url, '', sessionCookie(await makeSession(env, v.user)));
+  let s; try { s = await makeSession(env, v.user); } catch (e) { return back(request.url, 'nosession'); }
+  return back(request.url, '', sessionCookie(s));
 }
 export const onRequestGet = ({ request }) => back(request.url, '');

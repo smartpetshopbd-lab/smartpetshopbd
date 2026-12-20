@@ -806,7 +806,7 @@ function showLogin() {
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
   const cfg = ST.cfg;
   const le = new URLSearchParams(location.search).get('login_error');
-  if (le) { $('#lerr').textContent = le === 'notallowed' ? `এই অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : 'লগইন হলো না, আবার চেষ্টা করুন (' + le + ')'; history.replaceState(null, '', location.pathname + location.hash); }
+  if (le) { $('#lerr').textContent = le === 'notallowed' ? `এই অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : le === 'nosession' ? 'সার্ভারের ডেটা সেটিং (KV) চালু নেই, তাই লগইন রাখা যাচ্ছে না।' : 'লগইন হলো না, আবার চেষ্টা করুন (' + le + ')'; history.replaceState(null, '', location.pathname + location.hash); }
   if (cfg.google) {
     $('#pwbox').classList.add('hidden');
     // Button only: an outstanding One Tap/FedCM prompt blocks the button's own sign-in request.
