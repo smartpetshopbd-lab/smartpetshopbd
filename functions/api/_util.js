@@ -15,7 +15,7 @@ export function checkPass(env, p) {
   return r === 0;
 }
 // Google OAuth web client ID (public, not a secret). A Cloudflare variable GOOGLE_CLIENT_ID overrides it.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '710121400620-8nghf5cmcus86vq305piejjldvcjjfhh.apps.googleusercontent.com';
 export const clientId = env => String(env.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID || '').trim();
 export const googleOn = env => !!clientId(env);
 
