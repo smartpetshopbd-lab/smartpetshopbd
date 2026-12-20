@@ -805,11 +805,13 @@ $('#fab').onclick = () => sheet(`<h2>＋ দ্রুত কাজ</h2><div clas
 function showLogin() {
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
   const cfg = ST.cfg;
+  const le = new URLSearchParams(location.search).get('login_error');
+  if (le) { $('#lerr').textContent = le === 'notallowed' ? `এই অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : 'লগইন হলো না, আবার চেষ্টা করুন (' + le + ')'; history.replaceState(null, '', location.pathname + location.hash); }
   if (cfg.google) {
     $('#pwbox').classList.add('hidden');
     // Button only: an outstanding One Tap/FedCM prompt blocks the button's own sign-in request.
     const init = () => {
-      if (!window._gsiReady) { google.accounts.id.initialize({ client_id: cfg.clientId, callback: onGoogle, ux_mode: 'popup', login_hint: OWNER }); window._gsiReady = true; }
+      if (!window._gsiReady) { google.accounts.id.initialize({ client_id: cfg.clientId, ux_mode: 'redirect', login_uri: location.origin + '/api/auth/google-redirect', login_hint: OWNER }); window._gsiReady = true; }
       $('#gbox').innerHTML = '';
       google.accounts.id.renderButton($('#gbox'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'bn', width: 300 });
     };
