@@ -801,6 +801,16 @@ $('#fab').onclick = () => sheet(`<h2>＋ দ্রুত কাজ</h2><div clas
   f();
 })();
 
+
+/* ---------------- Android app bridge (native SPS Admin app) ---------------- */
+if (window.AndroidApp) {
+  const save = (name, href) => fetch(href).then(r => r.blob()).then(b => { const fr = new FileReader(); fr.onload = () => { AndroidApp.saveBase64(name || 'smartpetshop-file', b.type || 'application/octet-stream', String(fr.result).split(',')[1]); toast('⬇️ ফোনের Download ফোল্ডারে সেভ হয়েছে'); }; fr.readAsDataURL(b); });
+  const oc = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (this.download && /^(data|blob):/.test(this.href)) return save(this.download, this.href); return oc.call(this); };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[download]'); if (a && /^(data|blob):/.test(a.href)) { e.preventDefault(); save(a.download, a.href); } }, true);
+  window.print = () => AndroidApp.print();
+}
+
 /* ---------------- auth ---------------- */
 function showLogin() {
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
@@ -809,13 +819,9 @@ function showLogin() {
   if (le) { $('#lerr').textContent = le === 'notallowed' ? `এই অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : le === 'nosession' ? 'সার্ভারের ডেটা সেটিং (KV) চালু নেই, তাই লগইন রাখা যাচ্ছে না।' : 'লগইন হলো না, আবার চেষ্টা করুন (' + le + ')'; history.replaceState(null, '', location.pathname + location.hash); }
   if (cfg.google) {
     $('#pwbox').classList.add('hidden');
-    // Button only: an outstanding One Tap/FedCM prompt blocks the button's own sign-in request.
-    const init = () => {
-      if (!window._gsiReady) { google.accounts.id.initialize({ client_id: cfg.clientId, ux_mode: 'redirect', login_uri: location.origin + '/api/auth/google-redirect', login_hint: OWNER }); window._gsiReady = true; }
-      $('#gbox').innerHTML = '';
-      google.accounts.id.renderButton($('#gbox'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'bn', width: 300 });
-    };
-    if (window.google && google.accounts) init(); else if (!window._gsiLoading) { window._gsiLoading = true; const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = init; s.onerror = () => $('#lerr').textContent = 'Google লোড হলো না, ইন্টারনেট দেখুন'; document.head.appendChild(s); }
+    const app = /SPSAdminApp/.test(navigator.userAgent);
+    $('#gbox').innerHTML = `<a class="gbtn" href="/api/auth/start${app ? '?app=1' : ''}"><span class="gic"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg></span>Google দিয়ে ঢুকুন</a>`;
+    $('#gbox a').onclick = e => { e.currentTarget.classList.add('busy'); $('#lerr').textContent = '⏳ Google খুলছে…'; };
   } else {
     $('#gbox').innerHTML = '<button class="btn wide" disabled style="opacity:.6">🔐 Google দিয়ে লগইন (সেটআপ বাকি)</button>';
     $('#pwbox').classList.remove('hidden');

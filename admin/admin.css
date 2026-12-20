@@ -291,3 +291,7 @@ input[type=color]{padding:2px;height:40px;width:56px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;inset:0;background:#fff;color:#000}}
+
+.gbtn{display:flex;align-items:center;gap:14px;padding:6px 22px 6px 6px;border-radius:99px;background:#fff;color:#1f1f1f;font-weight:700;font-size:1.02rem;box-shadow:0 14px 30px -12px rgba(255,61,139,.7);transition:transform .2s}
+.gbtn:active{transform:scale(.97)}.gbtn .gic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px #e5e5e5}
+.gbtn.busy{opacity:.7}
