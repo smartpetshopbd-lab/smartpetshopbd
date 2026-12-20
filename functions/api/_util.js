@@ -14,10 +14,13 @@ export function checkPass(env, p) {
   let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-export const googleOn = env => !!(env.GOOGLE_CLIENT_ID || '').trim();
+// Google OAuth web client ID (public, not a secret). A Cloudflare variable GOOGLE_CLIENT_ID overrides it.
+export const GOOGLE_CLIENT_ID = '';
+export const clientId = env => String(env.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID || '').trim();
+export const googleOn = env => !!clientId(env);
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const secretOf = env => String(env.SESSION_SECRET || env.ADMIN_PASSWORD || env.GOOGLE_CLIENT_ID || '');
+const secretOf = env => String(env.SESSION_SECRET || env.ADMIN_PASSWORD || '');
 async function hmac(env, data) {
   const key = await crypto.subtle.importKey('raw', enc.encode('spsb:' + secretOf(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64u(await crypto.subtle.sign('HMAC', key, enc.encode(data)));

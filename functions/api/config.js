@@ -1,3 +1,3 @@
 // Public: tells the login screen which sign-in method is active.
-import { json, googleOn } from './_util.js';
-export const onRequestGet = ({ env }) => json({ google: googleOn(env), clientId: (env.GOOGLE_CLIENT_ID || '').trim(), kv: !!env.DATA });
+import { json, googleOn, clientId } from './_util.js';
+export const onRequestGet = ({ env }) => json({ google: googleOn(env), clientId: clientId(env), kv: !!env.DATA });

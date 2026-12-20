@@ -1,5 +1,5 @@
 // Admin: quick health check of the live site pages and data.
-import { json, getAdmin, denied } from './_util.js';
+import { json, getAdmin, denied, googleOn } from './_util.js';
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
   const origin = new URL(request.url).origin;
@@ -10,5 +10,5 @@ export async function onRequestGet({ request, env }) {
     try { const r = await fetch(origin + p, { cf: { cacheTtl: 0 } }); const buf = await r.arrayBuffer(); out.push({ p, status: r.status, ms: Date.now() - t0, kb: Math.round(buf.byteLength / 1024) }); }
     catch (e) { out.push({ p, status: 0, ms: Date.now() - t0, error: String(e) }); }
   }
-  return json({ ok: true, checks: out, kv: !!env.DATA, google: !!env.GOOGLE_CLIENT_ID, steadfast: !!env.STEADFAST_API_KEY });
+  return json({ ok: true, checks: out, kv: !!env.DATA, google: googleOn(env), steadfast: !!env.STEADFAST_API_KEY });
 }

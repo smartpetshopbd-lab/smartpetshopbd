@@ -1,5 +1,5 @@
 // Google sign-in: verifies the ID token from Google Identity Services and starts a session.
-import { json, makeSession, sessionCookie, roleOf, logActivity, googleOn } from '../_util.js';
+import { json, makeSession, sessionCookie, roleOf, logActivity, googleOn, clientId } from '../_util.js';
 export async function onRequestPost({ request, env }) {
   if (!googleOn(env)) return json({ ok: false, error: 'google not configured' }, 400);
   let body = {}; try { body = await request.json(); } catch (e) {}
@@ -9,7 +9,7 @@ export async function onRequestPost({ request, env }) {
   if (!r.ok) return json({ ok: false, error: 'invalid token' }, 401);
   const p = await r.json();
   const okIss = p.iss === 'accounts.google.com' || p.iss === 'https://accounts.google.com';
-  if (!okIss || p.aud !== env.GOOGLE_CLIENT_ID.trim() || String(p.email_verified) !== 'true' || Number(p.exp) * 1000 < Date.now())
+  if (!okIss || p.aud !== clientId(env) || String(p.email_verified) !== 'true' || Number(p.exp) * 1000 < Date.now())
     return json({ ok: false, error: 'invalid token' }, 401);
   const email = String(p.email).toLowerCase();
   const role = await roleOf(env, email);
