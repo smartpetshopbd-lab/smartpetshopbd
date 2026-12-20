@@ -819,14 +819,36 @@ function showLogin() {
   if (le) { $('#lerr').textContent = le === 'notallowed' ? `এই অ্যাকাউন্টের অনুমতি নেই। ${OWNER} দিয়ে ঢুকুন।` : le === 'nosession' ? 'সার্ভারের ডেটা সেটিং (KV) চালু নেই, তাই লগইন রাখা যাচ্ছে না।' : 'লগইন হলো না, আবার চেষ্টা করুন (' + le + ')'; history.replaceState(null, '', location.pathname + location.hash); }
   if (cfg.google) {
     $('#pwbox').classList.add('hidden');
-    const app = /SPSAdminApp/.test(navigator.userAgent);
-    $('#gbox').innerHTML = `<a class="gbtn" href="/api/auth/start${app ? '?app=1' : ''}"><span class="gic"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg></span>Google দিয়ে ঢুকুন</a>`;
-    $('#gbox a').onclick = e => { e.currentTarget.classList.add('busy'); $('#lerr').textContent = '⏳ Google খুলছে…'; };
+    const app = !!window.AndroidApp || /SPSAdminApp/.test(navigator.userAgent);
+    $('#gbox').innerHTML = `<a class="gbtn" href="/api/auth/start"><span class="gic"><svg viewBox="0 0 48 48" width="22" height="22"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg></span>Google দিয়ে ঢুকুন</a>`;
+    $('#gbox a').onclick = e => {
+      e.currentTarget.classList.add('busy'); $('#lerr').textContent = '⏳ Google খুলছে…';
+      if (app) { // the app opens Google in the phone's browser and then collects the session with this one-time code
+        const code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem('spsb_handoff', JSON.stringify({ code, t: Date.now() }));
+        e.currentTarget.href = '/api/auth/start?app=' + code;
+        setTimeout(() => { $('#lerr').textContent = 'ব্রাউজারে লগইন শেষ করে এই অ্যাপে ফিরে আসুন।'; }, 1500);
+      }
+    };
+    if (app) claimLogin();
   } else {
     $('#gbox').innerHTML = '<button class="btn wide" disabled style="opacity:.6">🔐 Google দিয়ে লগইন (সেটআপ বাকি)</button>';
     $('#pwbox').classList.remove('hidden');
   }
 }
+// Android app: after sign-in in the browser, pick up the session parked under our one-time code.
+let claimTimer;
+async function claimLogin() {
+  let h; try { h = JSON.parse(localStorage.getItem('spsb_handoff') || 'null'); } catch (e) {}
+  if (!h || Date.now() - h.t > 10 * 60e3) { localStorage.removeItem('spsb_handoff'); return; }
+  try {
+    const j = await fetch('/api/auth/claim', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: h.code }) }).then(r => r.json());
+    if (j.ok) { localStorage.removeItem('spsb_handoff'); clearTimeout(claimTimer); toast('✅ লগইন হয়েছে'); location.replace('/admin/'); return; }
+  } catch (e) {}
+  clearTimeout(claimTimer); claimTimer = setTimeout(claimLogin, 2500);
+}
+window.spsbClaim = () => { if (!$('#login').classList.contains('hidden')) claimLogin(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) window.spsbClaim(); });
 async function onGoogle(resp) {
   $('#lerr').textContent = '⏳ লগইন হচ্ছে…';
   try { const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) }); const j = await r.json();

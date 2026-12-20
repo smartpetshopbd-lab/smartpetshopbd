@@ -1,4 +1,4 @@
-// Google sends the signed-in ID token here (form POST), from our own /api/auth/start flow or Google's button.
+// Sign-in return address. GET: our own flow (token in the fragment). POST: older pages that still use a form post.
 import { makeSession, sessionCookie, googleOn } from '../_util.js';
 import { verifyGoogle } from './_verify.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,4 +33,26 @@ export async function onRequestPost({ request, env }) {
 <script>setTimeout(function(){location.href=document.getElementById('go').href},300)</script></body>`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': clear } });
 }
-export const onRequestGet = ({ request }) => back(request.url, '');
+// Google returns here with the ID token in the address fragment (#id_token=…&state=…).
+// This small page hands it to /api/auth/finish and then opens the panel (or tells the app user to go back).
+const PAGE = `<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Pet Shop Admin</title><meta name="color-scheme" content="dark">
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#1a0b24;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:20px;box-sizing:border-box">
+<div id="box"><div style="font-size:56px">⏳</div><h2>লগইন হচ্ছে…</h2></div>
+<script>
+(function(){
+  var box=document.getElementById('box');
+  function show(icon,title,text,btn){box.innerHTML='<div style="font-size:64px">'+icon+'</div><h2 style="margin:10px 0">'+title+'</h2><p style="opacity:.8;font-size:17px;line-height:1.6">'+text+'</p>'+(btn||'');}
+  var BTN='display:inline-block;margin-top:14px;padding:16px 30px;border-radius:18px;background:linear-gradient(135deg,#ff3d8b,#f7c64b);color:#1b0b16;font-weight:800;text-decoration:none;font-size:18px';
+  var h=new URLSearchParams((location.hash||'').slice(1)); history.replaceState(null,'',location.pathname);
+  if(h.get('error')||!h.get('id_token')){ location.replace('/admin/'+(h.get('error')?'?login_error=google':'')); return; }
+  fetch('/api/auth/finish',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({id_token:h.get('id_token'),state:h.get('state')})})
+  .then(function(r){return r.json();}).then(function(j){
+    if(!j.ok){ location.replace('/admin/?login_error='+(j.error||'invalid')); return; }
+    if(!j.app){ location.replace('/admin/'); return; }
+    show('✅','লগইন হয়েছে','নিচের বাটনে চাপুন, অথবা নিজে <b>SPS Admin</b> অ্যাপটা খুলুন।<br>অ্যাপে প্যানেল নিজে থেকেই খুলে যাবে।',
+      '<a style="'+BTN+'" href="intent://login#Intent;scheme=spsbadmin;package=bd.smartpetshop.admin;end">অ্যাপে ফিরে যান →</a>');
+  }).catch(function(){ show('📡','নেটওয়ার্ক সমস্যা','ইন্টারনেট দেখে আবার চেষ্টা করুন।','<a style="'+BTN+'" href="/admin/">আবার চেষ্টা</a>'); });
+})();
+</script></body></html>`;
+export const onRequestGet = () => new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });

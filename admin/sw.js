@@ -1,5 +1,5 @@
 // Minimal service worker: makes the admin installable and keeps the app shell available offline.
-const C = 'spsb-admin-v3', SHELL = ['./', 'admin.css', 'app.js', 'studio.js', 'manifest.webmanifest', '../assets/logo-sm.webp', '../assets/logo.webp'];
+const C = 'spsb-admin-v4', SHELL = ['./', 'admin.css', 'app.js', 'studio.js', 'manifest.webmanifest', '../assets/logo-sm.webp', '../assets/logo.webp'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

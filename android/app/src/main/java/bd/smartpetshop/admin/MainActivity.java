@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " SPSAdminApp/2");
+        s.setUserAgentString(s.getUserAgentString() + " SPSAdminApp/1.1");
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
@@ -120,8 +120,7 @@ public class MainActivity extends Activity {
         String host = u.getHost() == null ? "" : u.getHost();
         if ((scheme.equals("https") || scheme.equals("http")) && host.equals(HOST)) {
             if (u.getPath() != null && u.getPath().startsWith("/api/auth/start")) {
-                Uri start = u.buildUpon().clearQuery().appendQueryParameter("app", "1").build();
-                openOutside(start);
+                openOutside(u);
                 return true;
             }
             return false;
@@ -148,7 +147,12 @@ public class MainActivity extends Activity {
         Uri d = it.getData();
         if (!"spsbadmin".equals(d.getScheme())) return false;
         String sess = d.getQueryParameter("s");
-        if (sess == null || sess.isEmpty() || !sess.matches("[A-Za-z0-9_\\-.]+")) return false;
+        if (sess == null || sess.isEmpty() || !sess.matches("[A-Za-z0-9_\\-.]+")) {
+            // New sign-in: the panel collects the session itself with its one-time code.
+            if (web.getUrl() == null) web.loadUrl(HOME);
+            else web.evaluateJavascript("window.spsbClaim&&spsbClaim()", null);
+            return true;
+        }
         CookieManager cm = CookieManager.getInstance();
         cm.setCookie("https://" + HOST, "spsb_admin=" + sess + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000");
         cm.flush();
@@ -185,6 +189,12 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack();
         else new AlertDialog.Builder(this).setMessage("অ্যাপ বন্ধ করবেন?")
             .setPositiveButton("হ্যাঁ", (d, w) -> finish()).setNegativeButton("না", null).show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.spsbClaim&&spsbClaim()", null);
     }
 
     @Override
