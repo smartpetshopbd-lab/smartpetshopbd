@@ -1,0 +1,6 @@
+
+# Android app build output
+android/.gradle/
+android/**/build/
+*.jks
+.wrangler/

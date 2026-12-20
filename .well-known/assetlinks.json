@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "bd.smartpetshop.admin",
+    "sha256_cert_fingerprints": ["EC:2C:C0:8C:EF:39:21:24:0D:3D:31:88:BE:B4:8C:B1:BD:0B:6B:DE:BA:12:68:A2:23:DE:AA:5F:EB:97:6C:A1"]
+  }
+}]
