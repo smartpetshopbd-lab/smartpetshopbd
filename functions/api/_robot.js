@@ -150,6 +150,12 @@ export async function addUse(env, neurons, kind) {
   try { await env.DATA.put(k, JSON.stringify(u), { expirationTtl: 40 * 86400 }); } catch (e) {}
   return u;
 }
+// Cloudflare says the free daily AI allowance is used up (error 4006): mark today as full so every feature waits for the reset
+export async function aiQuotaHit(env, e) {
+  if (!/4006|daily free allocation/i.test(String((e && e.message) || e))) return false;
+  try { const u = await getUse(env); if (u.n < AI_DAILY) await addUse(env, AI_DAILY - u.n, 'full'); } catch (x) {}
+  return true;
+}
 export async function getUse(env) {
   const day = new Date().toISOString().slice(0, 10);
   try { const d = await useDb(env); if (d) { const r = await d.prepare('SELECT j FROM ai_use WHERE day = ?').bind(day).first(); if (r) return JSON.parse(r.j); } } catch (e) {}

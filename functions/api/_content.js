@@ -3,7 +3,7 @@
 // Facts only come from Wikipedia articles and every post keeps its source links. The AI never invents facts:
 // quotes it uses must really appear in the source text, and a second model checks the finished post against it.
 // Storage: D1 (binding DB) for posts, log and used topics; KV only for the settings.
-import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut } from './_robot.js';
+import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut, aiQuotaHit } from './_robot.js';
 
 export const CCFG_DEF = { on: false, perDay: 2, times: ['12:30', '20:00', '22:00'], fb: true, kinds: ['day', 'story', 'myth', 'science', 'fun', 'animal'] };
 const UA = { 'user-agent': 'SmartPetShopBD-ContentStudio/1.0 (https://smartpetshopbd.pages.dev; contact via site)' };
@@ -27,9 +27,9 @@ export const DAYS = {
 };
 // Topic pools (Wikipedia article titles). Famous individual cats also come from Wikipedia's "Individual cats" category.
 const POOLS = {
-  myth: ['Cats in ancient Egypt', 'Bastet', 'Maneki-neko', 'Black cat', 'Bakeneko', 'Nekomata', 'Cat sìth', 'Kasha (folklore)', 'Cath Palug', 'Yule Cat', 'Muezza', 'Cats in Islam', 'Freyja', 'Cat worship', 'Cultural depictions of cats', 'Cats in Japan', 'Cat burning', 'Familiar', 'Puss in Boots', 'Cheshire Cat', 'Dick Whittington and His Cat', 'Wampus cat'],
+  myth: ['Cats in ancient Egypt', 'Bastet', 'Maneki-neko', 'Black cat', 'Bakeneko', 'Nekomata', 'Cat sìth', 'Kasha (folklore)', 'Cath Palug', 'Yule Cat', 'Muezza', 'Cats in Islam', 'Freyja', 'Cultural depictions of cats', 'Cats in Japan', 'Cat burning', 'Familiar', 'Puss in Boots', 'Cheshire Cat', 'Dick Whittington and His Cat', 'Wampus cat'],
   science: ['Purr', 'Cat behavior', 'Cat communication', 'Cat intelligence', 'Cat senses', 'Cat righting reflex', 'Catnip', 'Whiskers', 'Polydactyl cat', 'Tortoiseshell cat', 'Calico cat', 'Heterochromia iridum', 'Cat coat genetics', 'Kitten', 'Cat anatomy', 'Feral cat', 'Odd-eyed cat', 'Cat food', 'Cat play and toys', 'Cat nutrition'],
-  fun: ['Grumpy Cat', 'Keyboard Cat', 'Nyan Cat', 'Lolcat', 'Longcat', 'Cats and the Internet', 'Maru (cat)', 'Lil Bub', "Schrödinger's cat", 'Cat café', 'Ship\'s cat', 'Office cat', 'Library cat', 'Chief Mouser to the Cabinet Office', 'Bodega cat', 'Shop cat'],
+  fun: ['Grumpy Cat', 'Keyboard Cat', 'Nyan Cat', 'Lolcat', 'Longcat', 'Cats and the Internet', 'Maru (cat)', 'Lil Bub', "Schrödinger's cat", 'Cat café', 'Ship\'s cat', 'Library cat', 'Chief Mouser to the Cabinet Office', 'Bodega cat', 'Shop cat'],
   animal: ['Hachikō', 'Laika', 'Balto', 'Greyfriars Bobby', 'Cher Ami', 'Wojtek (bear)', 'Koko (gorilla)', 'Alex (parrot)', 'Dolly (sheep)', 'Paul the Octopus', 'Smoky (dog)', 'Sergeant Stubby', 'Owney (dog)', 'Bamse (dog)', 'Old Abe', 'Togo (dog)', 'Ham (chimpanzee)', 'Clever Hans', 'Jumbo', 'Hidalgo (horse)']
 };
 const KIND_BN = { day: '📅 আজকের দিবস', story: '🐾 সত্যি ঘটনা', myth: '🌙 রহস্য ও লোককথা', science: '🔬 বিড়ালের রহস্য', fun: '😹 মজার তথ্য', animal: '🐶 বিখ্যাত প্রাণী' };
@@ -149,7 +149,7 @@ Give 3 to 5 facts.`;
         hashtags: (Array.isArray(js.hashtags) ? js.hashtags : []).map(h => '#' + String(h).replace(/^#/, '').replace(/\s+/g, '')).slice(0, 6), facts, img: String(js.img || '').slice(0, 600) };
       if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return last;
       errs.push(m.split('/').pop() + ': ' + facts.filter(f => f.ok).length + '/' + facts.length + ' quotes matched');
-    } catch (e) { errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 220)); }
+    } catch (e) { if (await aiQuotaHit(env, e)) return { fail: 'quota', quota: true }; errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 220)); }
   }
   if (last && last.facts.filter(f => f.ok).length >= 2) return last;
   return { fail: errs.join(' · ') || 'no usable answer' };
@@ -163,7 +163,7 @@ POST:
 """${w.post}"""
 Reply with JSON only: {"ok": true or false, "score": 1-10 accuracy, "problems": ["short English description", ...]}`;
   for (const m of CHECK_MODELS) {
-    try { const js = parseJson(await runText(env, m, [{ role: 'user', content: msg }], 400, 0.1)); if (typeof js.ok === 'boolean' || js.score) return { ok: js.ok !== false && (+js.score || 10) >= 7, score: +js.score || null, problems: (js.problems || []).slice(0, 5).map(String), model: m }; } catch (e) {}
+    try { const js = parseJson(await runText(env, m, [{ role: 'user', content: msg }], 400, 0.1)); if (typeof js.ok === 'boolean' || js.score) return { ok: js.ok !== false && (+js.score || 10) >= 7, score: +js.score || null, problems: (js.problems || []).slice(0, 5).map(String), model: m }; } catch (e) { if (await aiQuotaHit(env, e)) return { ok: false, quota: true, problems: [] }; }
   }
   return { ok: true, score: null, problems: [], model: 'unavailable' };
 }
@@ -194,18 +194,26 @@ export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
   if ((await getUse(env)).n > AI_DAILY * 0.85) throw new Error('আজকের AI ক্রেডিট প্রায় শেষ, কাল আবার');
   const id = 'c' + Date.now().toString(36);
   await log(env, id, '🧭', `নতুন পোস্টের কাজ শুরু (${by})`);
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const quota = async key => { // give the topic back and stop: nothing more can be written today
+    try { await (await db(env)).prepare('DELETE FROM content_used WHERE k = ?').bind(key).run(); } catch (e) {}
+    await log(env, id, '⏳', 'আজকের ফ্রি AI কোটা (দিনে ১০,০০০) শেষ। বাংলাদেশ সময় সকাল ৬টায় নতুন কোটা আসে, তখন নিজে থেকে আবার চেষ্টা হবে');
+    throw new Error('আজকের ফ্রি AI কোটা শেষ, সকাল ৬টার পর আবার চেষ্টা হবে');
+  };
+  for (let attempt = 0, tries = 0; attempt < 3 && tries < 9; tries++) {
     const topic = await pickTopic(env, cfg, want);
     if (!topic) { await log(env, id, '⚠️', 'নতুন কোনো বিষয় পাওয়া গেল না'); throw new Error('নতুন বিষয় পাওয়া যায়নি'); }
     await markUsed(env, topic.key);
     await log(env, id, '🎯', `বিষয় বাছা হলো: ${topic.title} · ${KIND_BN[topic.kind]}${topic.day ? ' · আজ ' + topic.day.bn : ''}`);
     let src = null, why = ''; try { src = await article(topic.title); } catch (e) { why = String(e.message || e).slice(0, 100); }
     if (!src || src.len < 1200) { await log(env, id, '↩️', `${topic.title}: Wikipedia-তে যথেষ্ট তথ্য নেই, অন্য বিষয় দেখছি${why ? ' (' + why + ')' : ''}`); continue; }
+    attempt++;
     await log(env, id, '📚', `Wikipedia থেকে তথ্য পড়ল: "${src.title}" (${Math.round(src.len / 1000)}k অক্ষর)`, src.url);
     const w = await writePost(env, topic, src);
+    if (w && w.quota) await quota(topic.key);
     if (!w || w.fail) { await log(env, id, '↩️', 'লেখা উৎসের সাথে মিলল না, অন্য বিষয় দেখছি (' + (w ? w.fail : '') + ')'); continue; }
     await log(env, id, '✍️', `পোস্ট লেখা হলো (${w.model.split('/').pop()}) · ${w.facts.filter(f => f.ok).length}/${w.facts.length}টা তথ্য উৎসের লাইনের সাথে হুবহু মিলেছে`);
     let chk = await checkPost(env, w, src);
+    if (chk.quota) await quota(topic.key);
     await log(env, id, chk.ok ? '✅' : '🛑', chk.ok ? `ফ্যাক্ট-চেক পাস${chk.score ? ' · নির্ভুলতা ' + chk.score + '/10' : ''}` : 'ফ্যাক্ট-চেকে সমস্যা: ' + chk.problems.join('; '));
     if (!chk.ok) continue;
     const pic = await picture(env, src, w);
