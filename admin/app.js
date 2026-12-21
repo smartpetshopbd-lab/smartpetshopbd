@@ -121,6 +121,7 @@ const SECTIONS = [
   ['AI ও রোবট', [
     ['robot', '🦾', 'রোবট', 'প্রতিদিন ৩-৪টা অটো পোস্টার', 'linear-gradient(135deg,#14b8a6,#10b981)'],
     ['assistant', '🤖', 'AI পোস্টার স্টুডিও', 'প্রোডাক্ট বেছে AI দিয়ে পোস্টার', 'linear-gradient(135deg,#a3e635,#22c55e)'],
+    ['training', '🎓', 'AI প্রশিক্ষণ', 'চ্যাটের উত্তর আর পোস্টারের স্টাইল শেখান', 'linear-gradient(135deg,#f59e0b,#ec4899)'],
     ['aicredit', '🧠', 'AI ক্রেডিট', 'আজকের ফ্রি ১০,০০০ ক্রেডিট', 'linear-gradient(135deg,#d946ef,#ec4899)'],
   ]],
   ['সিস্টেম', [
@@ -134,6 +135,15 @@ const SECTIONS = [
   ]],
 ];
 const SEC = {}; SECTIONS.forEach(([g, list]) => list.forEach(([id, ic, t, sub, grad, soon]) => SEC[id] = { id, ic, t, sub, grad, soon, g }));
+const GRP_IC = { 'মূল': '🏠', 'ব্যবসা': '💼', 'মার্কেটিং': '📣', 'AI ও রোবট': '🤖', 'সিস্টেম': '⚙️' };
+// Section bar: one tab per group, and under it every section of that group, so each section is one tap away.
+function drawSecBar(id) {
+  const bar = $('#secBar'); if (!bar) return; const g = SEC[id].g;
+  bar.innerHTML = `<div class="sgrp">${SECTIONS.map(([gn, list]) => `<button class="${gn === g ? 'on' : ''}" data-sg="${esc(gn)}"><i>${GRP_IC[gn] || '•'}</i>${gn}</button>`).join('')}</div>
+    <div class="ssec">${(SECTIONS.find(x => x[0] === g) || [, []])[1].map(([sid, ic, t]) => `<button class="${sid === id ? 'on' : ''}" data-go="${sid}"><i>${ic}</i>${t}</button>`).join('')}</div>`;
+  const on = $('.ssec .on', bar); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-sg]'); if (!b) return; const list = (SECTIONS.find(x => x[0] === b.dataset.sg) || [, []])[1]; if (list[0]) go(list[0][0]); });
 
 function buildNav() {
   $('#sideNav').innerHTML = SECTIONS.map(([g, list]) => `<div class="ngrp">${g}</div>` + list.map(([id, ic, t, , , soon]) =>
@@ -152,10 +162,11 @@ function go(id, arg) {
   ST.cur = id; ST.arg = arg;
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
-  $('#pageTitle').textContent = SEC[id].t; $('#pageSub').textContent = SEC[id].sub;
+  $('#pageTitle').textContent = SEC[id].t; $('#pageSub').textContent = SEC[id].sub; drawSecBar(id);
+  const hero = `<div class="phero" style="--tg:${SEC[id].grad}"><div class="ic">${SEC[id].ic}</div><div class="grow"><small>${GRP_IC[SEC[id].g] || ''} ${SEC[id].g}</small><h1>${SEC[id].t}</h1><p>${SEC[id].sub}</p></div></div>`;
   const v = $('#view'); v.innerHTML = '<div class="grid g3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  Promise.resolve(VIEWS[id](arg)).then(html => { if (ST.cur !== id) return; if (typeof html === 'string') { v.innerHTML = `<div class="page">${html}</div>`; } countUp(v); (MOUNT[id] || (() => {}))(v, arg); })
+  Promise.resolve(VIEWS[id](arg)).then(html => { if (ST.cur !== id) return; if (typeof html === 'string') { v.innerHTML = `<div class="page">${id === 'dashboard' ? '' : hero}${html}</div>`; } countUp(v); (MOUNT[id] || (() => {}))(v, arg); })
     .catch(e => { v.innerHTML = `<div class="card">${empty('😿', 'লোড করা গেল না: ' + esc(e.message))}</div>`; });
 }
 document.addEventListener('click', e => {
@@ -408,14 +419,14 @@ VIEWS.customers = async () => { await loadOrders(); const cs = customersFromOrde
 MOUNT.customers = () => { const draw = () => { const q = $('#cq').value.toLowerCase(); $('#ctb').innerHTML = ST._cs.filter(c => !q || (c.name + c.phone).toLowerCase().includes(q)).slice(0, 300).map(c => `<tr><td><b>${esc(c.name || '—')}</b><br><small class="muted">${esc((c.addr || '').slice(0, 50))}</small></td><td>${esc(c.phone || '')}</td><td>${c.orders}</td><td class="price">${money(c.spent)}</td><td>${ago(c.last)}</td><td>${c.phone ? `<a class="btn sm" target="_blank" href="https://wa.me/${waNum(c.phone)}">🟢</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="6">${empty('👥', 'অর্ডার এলে কাস্টমার তালিকা নিজে তৈরি হবে')}</td></tr>`; }; draw(); $('#cq').oninput = draw; };
 
 VIEWS.chat = async () => { ST.chats = await store.get('chats', []);
-  return `<div class="note info">🌐 সাইটের নিচে ডান কোণে একটা চ্যাট বাবল আছে। কাস্টমার সেখানে লিখলে মেসেজ এখানে আসবে, আর আপনার উত্তর সাথে সাথে তার স্ক্রিনে দেখাবে। Messenger-এর মেসেজের জন্য <a href="https://business.facebook.com/latest/inbox" target="_blank" style="text-decoration:underline">Meta Inbox ↗</a></div>
+  return `<div class="note ok" style="margin-bottom:10px">🤖 কাস্টমার মেসেজ দিলে AI নিজে সাথে সাথে উত্তর দেয়। AI ক্রেডিট শেষ হলে রোবট নিজের শেখা উত্তর দেয়। আপনি হাতে উত্তর দিলে AI কিছুক্ষণ চুপ থাকে। কী উত্তর দেবে শেখাতে <a href="#" data-go="training" style="text-decoration:underline">🎓 AI প্রশিক্ষণ</a>।</div><div class="note info">🌐 সাইটের নিচে ডান কোণে একটা চ্যাট বাবল আছে। কাস্টমার সেখানে লিখলে মেসেজ এখানে আসবে, আর আপনার উত্তর সাথে সাথে তার স্ক্রিনে দেখাবে। Messenger-এর মেসেজের জন্য <a href="https://business.facebook.com/latest/inbox" target="_blank" style="text-decoration:underline">Meta Inbox ↗</a></div>
   <div class="chatwrap"><div class="card"><h3>💬 কথোপকথন</h3><div class="list" style="overflow:auto">${ST.chats.map(c => `<div class="li" data-cid="${esc(c.cid)}" style="cursor:pointer"><span class="av" style="width:40px;height:40px;border-radius:50%;background:var(--g2);display:grid;place-items:center">👤</span><div class="grow"><b>${esc(c.name || 'ভিজিটর')} ${c.unread ? `<span class="tag" style="background:var(--pink);color:#fff">${c.unread}</span>` : ''}</b><small>${esc((c.msgs[c.msgs.length - 1] || {}).text || '').slice(0, 40)}</small></div><small>${ago(c.t)}</small></div>`).join('') || empty('💬', 'এখনো কোনো মেসেজ আসেনি')}</div></div>
   <div class="card" id="cthread">${empty('👈', 'বাম পাশ থেকে একটা কথোপকথন বেছে নিন')}</div></div>`; };
 MOUNT.chat = v => {
   const open = cid => {
     const c = ST.chats.find(x => x.cid === cid); if (!c) return; ST._cid = cid;
     $('#cthread').innerHTML = `<div class="between"><h3>${esc(c.name || 'ভিজিটর')} <small class="muted">${esc(c.phone || '')}</small></h3>${c.phone ? `<a class="btn sm" target="_blank" href="https://wa.me/${waNum(c.phone)}">🟢 WhatsApp</a>` : ''}</div>
-     <div class="msgs" id="msgs">${c.msgs.map(m => `<div class="msg ${m.from}">${esc(m.text)}<small>${fmtT(m.t)}</small></div>`).join('')}</div>
+     <div class="msgs" id="msgs">${c.msgs.map(m => `<div class="msg ${m.from}">${m.bot ? `<b class="botl">${m.bot === 'ai' ? '🧠 AI উত্তর' : '🦾 রোবট উত্তর'}</b>` : ''}${esc(m.text)}<small>${fmtT(m.t)}</small></div>`).join('')}</div>
      <div class="row" style="margin-top:10px"><input id="rtext" placeholder="উত্তর লিখুন…" style="flex:1"><button class="btn primary" id="rsend">পাঠান ➤</button></div>
      <div class="chips" style="margin-top:8px">${['জি, স্টকে আছে ✅', 'ঢাকার ভিতরে ডেলিভারি ৭০ টাকা, ১-২ দিনে পৌঁছাবে 🚚', 'আপনার নাম, ফোন নম্বর আর পুরো ঠিকানা দিন প্লিজ 🙏', 'ধন্যবাদ! অর্ডার কনফার্ম হয়েছে 💖'].map(q => `<button class="chip" data-quick="${esc(q)}">${esc(q.slice(0, 26))}…</button>`).join('')}</div>`;
     const m = $('#msgs'); m.scrollTop = m.scrollHeight;

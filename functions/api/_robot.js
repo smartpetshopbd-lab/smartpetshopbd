@@ -88,17 +88,27 @@ const HOOKS = {
   _: ['আদরের সঙ্গীর জন্য সেরাটা', 'অরিজিনাল প্রোডাক্ট, সেরা দাম', 'আপনার পোষা প্রাণীর নতুন পছন্দ'],
 };
 const pname = p => p.name_en || p.name_bn || p.id;
+// Short Bangla benefit chips from the product's own description (no invented claims)
+const FEAT_RULES = [[/dha/i, 'DHA সমৃদ্ধ'], [/omega/i, 'ওমেগা-৩ ও ৬'], [/taurine/i, 'টরিন যুক্ত'], [/protein/i, 'উচ্চ প্রোটিন'], [/hairball/i, 'হেয়ারবল কন্ট্রোল'],
+  [/(skin|coat|fur)/i, 'চকচকে লোম'], [/(digest|fiber|fibre|prebiotic|probiotic)/i, 'সহজে হজম'], [/(immun|antioxidant)/i, 'রোগ প্রতিরোধে'], [/(vitamin|mineral)/i, 'ভিটামিন ও মিনারেল'],
+  [/(real (meat|chicken|fish|tuna)|chicken|tuna|salmon|fish)/i, 'আসল মাছ/মাংস'], [/clump/i, 'দ্রুত জমাট'], [/(odou?r|smell)/i, 'গন্ধ নিয়ন্ত্রণ'], [/dust/i, 'ধুলামুক্ত'],
+  [/(kitten)/i, 'বিড়ালছানার জন্য'], [/(adult)/i, 'প্রাপ্তবয়স্ক বিড়ালের জন্য'], [/(urinary)/i, 'ইউরিনারি কেয়ার'], [/(soft|comfort)/i, 'নরম ও আরামদায়ক'], [/(durable|strong)/i, 'টেকসই']];
+export function featsOf(p) {
+  const t = [p.name_en, p.desc_en, p.name_bn, p.desc_bn].join(' ');
+  const out = []; for (const [re, f] of FEAT_RULES) if (re.test(t) && !out.includes(f)) out.push(f);
+  return out.slice(0, 2);
+}
 const tk = n => '৳' + Math.round(+n || 0).toLocaleString('en-IN');
 export function templateCopy(p, S, origin) {
   const off = +p.old > +p.price ? Math.round((1 - p.price / p.old) * 100) : 0;
-  const hooks = HOOKS[p.cat] || HOOKS._, head = off >= 10 && Math.random() < 0.5 ? `${off}% ছাড়ে ${CAT_BN[p.cat] || 'সেরা প্রোডাক্ট'}` : hooks[Math.floor(Math.random() * hooks.length)];
+  const hooks = HOOKS[p.cat] || HOOKS._, head = off >= 10 && Math.random() < 0.4 ? `${off}% ছাড়ে ${CAT_BN[p.cat] || 'সেরা প্রোডাক্ট'}` : hooks[Math.floor(Math.random() * hooks.length)];
   const sub = `${p.brand ? p.brand + ' · ' : ''}১০০% অরিজিনাল · সারা বাংলাদেশে ডেলিভারি`;
-  return { head, sub, tag: 'অর্ডার করুন →', caption: caption(p, S, origin, head), ai: false };
+  return { head, sub, tag: 'অর্ডার করুন →', feats: featsOf(p), caption: caption(p, S, origin, head), ai: false };
 }
 function caption(p, S, origin, head, body = '') {
   const off = +p.old > +p.price ? Math.round((1 - p.price / p.old) * 100) : 0, free = +S.free_delivery || 0;
   return [`🐾 ${head}`, '', `✨ ${pname(p)}${p.size ? ' (' + p.size + ')' : ''}`, body,
-    `💰 দাম: ${tk(p.price)}${off ? ` (আগে ${tk(p.old)} · ${off}% ছাড়)` : ''}`,
+    `💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন${off ? ` · এখন ${off}% ছাড় চলছে` : ''}`,
     `🚚 সারা বাংলাদেশে হোম ডেলিভারি${free ? ` · ${tk(free)}+ অর্ডারে ফ্রি ডেলিভারি` : ''}`,
     `✅ ১০০% অরিজিনাল প্রোডাক্ট · ক্যাশ অন ডেলিভারি`, '',
     `🛒 অর্ডার করুন: ${origin}/#p=${encodeURIComponent(p.id)}`,
@@ -120,13 +130,18 @@ export async function aiCopy(env, p, S, origin, opts = {}) {
   if (!env.AI) return templateCopy(p, S, origin);
   const use = await getUse(env); if (use.n > AI_DAILY * 0.95) return templateCopy(p, S, origin);
   const off = +p.old > +p.price ? Math.round((1 - p.price / p.old) * 100) : 0;
-  const sys = 'You are the senior copywriter of a premium pet brand in Bangladesh (Smart Pet Shop BD, Mirpur, Dhaka). You write short, emotional, premium ad copy in natural Bangla (Bengali script), like the posters of Royal Canin, Whiskas or Purina Bangladesh pages. Never invent facts, health claims or prices. Reply with JSON only.';
-  const user = `Product: ${pname(p)}\nBrand: ${p.brand || '-'}\nCategory: ${CAT_BN[p.cat] || p.cat}\nSize: ${p.size || '-'}\nPrice: ${p.price} taka${off ? `, was ${p.old} (${off}% off)` : ''}\nDetails: ${String(p.desc_bn || p.desc_en || '').slice(0, 500)}\n${opts.note ? 'Owner note: ' + opts.note + '\n' : ''}
+  const sys = 'You are the senior Bangla copywriter of Smart Pet Shop BD, a premium pet shop in Mirpur, Dhaka. You write short, warm, premium poster copy in simple, everyday, grammatically correct Bangla (Bengali script) — the style of top pet brand pages in Bangladesh. Rules: never mention prices or taka; never invent health claims, ingredients or facts that are not in the details; never transliterate English product names into odd Bangla words; keep brand and product names in English; no hashtags in head/sub. Reply with JSON only.';
+  const examples = ['প্রতিটা বাটিতে ভরপুর পুষ্টি', 'আপনার বিড়ালের প্রিয় স্বাদ', 'আসল টুনার স্বাদ, প্রতিদিন', 'সুস্থ বিড়াল, খুশি পরিবার', 'ঝকঝকে লোমের গোপন রহস্য', 'গন্ধমুক্ত ঘর, পরিষ্কার জীবন', 'খেলার সময় মানেই আনন্দ', 'ছোট্ট সোনার জন্য সেরা যত্ন', 'ভালোবাসার ছোট্ট উপহার', 'প্রিমিয়াম পুষ্টি, প্রতিটা দানায়'];
+  const tr = await J(env, 'ai:train', {});
+  if (tr.style) examples.unshift(...String(tr.style).split(/\n|\|/).map(x => x.trim()).filter(Boolean).slice(0, 8));
+  const user = `${tr.brand ? 'Shop style notes from the owner: ' + String(tr.brand).slice(0, 400) + '\n' : ''}Product: ${pname(p)}\nBrand: ${p.brand || '-'}\nCategory: ${CAT_BN[p.cat] || p.cat}\nSize: ${p.size || '-'}${off ? `\nOffer: ${off}% off right now` : ''}\nDetails: ${String(p.desc_bn || p.desc_en || '').slice(0, 600)}\n${opts.note ? 'Owner note: ' + opts.note + '\n' : ''}
+Good headline examples (match this quality and tone, do not copy blindly): ${examples.join(' | ')}
 Return JSON with keys:
-"head": poster headline in Bangla, max 32 characters, a catchy hook (not just the product name),
-"sub": one supporting line in Bangla, max 60 characters, from the real details,
-"tag": button text in Bangla, max 16 characters,
-"body": 2 short lines in Bangla for the Facebook caption about why customers will love it (from the details only).`;
+"head": poster headline in Bangla, 3-6 words, max 30 characters, a catchy hook,
+"sub": one supporting line in Bangla, max 55 characters, based only on the real details,
+"feats": array of exactly 2 very short Bangla benefit phrases (max 16 characters each) taken from the details, e.g. "উচ্চ প্রোটিন", "চকচকে লোম",
+"tag": button text in Bangla, max 14 characters, e.g. "অর্ডার করুন",
+"body": 2 short lines in Bangla for the Facebook caption about why customers will love it (from the details only, no price).`;
   for (const m of TEXT_MODELS) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 350, temperature: 0.8 });
@@ -135,27 +150,31 @@ Return JSON with keys:
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       if (!js.head) continue;
       const cut = (s, n) => String(s || '').replace(/["“”]/g, '').trim().slice(0, n);
-      const head = cut(js.head, 44), sub = cut(js.sub, 80), tag = cut(js.tag, 20) || 'অর্ডার করুন →';
-      return { head, sub, tag, caption: caption(p, S, origin, head, cut(js.body, 300)), ai: true, model: m };
+      const bad = v => !v || /[৳$]|টাকা|\d{3,}/.test(v);
+      const head = cut(js.head, 40), sub = cut(js.sub, 70), tag = cut(js.tag, 18) || 'অর্ডার করুন →';
+      if (bad(head) || !/[\u0980-\u09FF]/.test(head)) continue;
+      let feats = (Array.isArray(js.feats) ? js.feats : []).map(f => cut(f, 20)).filter(f => f && !bad(f)).slice(0, 2);
+      if (feats.length < 2) feats = feats.concat(featsOf(p)).slice(0, 2);
+      return { head, sub: bad(sub) ? '' : sub, tag, feats, caption: caption(p, S, origin, head, cut(js.body, 300).replace(/.*(৳|টাকা).*\n?/g, '')), ai: true, model: m };
     } catch (e) { /* try the next model */ }
   }
   return templateCopy(p, S, origin);
 }
 
 const SCENES = {
-  food: 'a cozy modern kitchen corner with a ceramic cat bowl, soft morning sunlight, warm cream and blush tones',
-  treats: 'a playful pastel scene with soft cushions and scattered paw-shaped cookies, warm light',
-  litter: 'a clean bright minimalist bathroom corner, white tiles, green plant, airy fresh feeling',
-  toys: 'a colorful playful living room floor with yarn balls, soft bokeh, joyful mood',
-  health: 'a calm clean veterinary-style setting, soft mint and white tones, gentle light',
-  groom: 'a luxury spa scene with towels and soft pink tones, elegant',
+  food: 'a bright modern kitchen counter of light wood, blurred plants far in the background, soft morning sunlight, warm cream and blush tones',
+  treats: 'a soft pastel peach and pink studio set with a round pastel podium, small blurred props only at the far edges, warm light',
+  litter: 'a clean bright minimalist set, white marble floor, a green plant far in the corner, airy fresh feeling',
+  toys: 'a colorful playful studio with a round podium, blurred yarn balls only at the far edges, soft bokeh, joyful mood',
+  health: 'a calm clean set with a white round podium, soft mint and white tones, gentle light',
+  groom: 'a luxury spa set with a pink marble podium, folded towels blurred at the far edge, elegant soft pink tones',
   _: 'an elegant premium studio backdrop with a round marble podium, soft gradient pink and gold light',
 };
 export async function aiBackground(env, p, prompt) {
   if (!env.AI) return null;
   const use = await getUse(env); if (use.n > AI_DAILY * 0.95) return null;
   const scene = prompt || SCENES[p && p.cat] || SCENES._;
-  const full = `Professional advertising photography background, ${scene}, empty space in the center for a product, shallow depth of field, high-end commercial look, 4k, no text, no letters, no logos, no packaging, no people`;
+  const full = `Premium advertising photography background, ${scene}, with a clean empty surface (table or podium) in the lower center where a product will be placed, the center area completely empty, soft studio lighting, shallow depth of field, high-end commercial look, sharp, 4k, no text, no letters, no logos, no packaging, no bottles, no bowls in the center, no animals, no people`;
   const r = await env.AI.run(IMG_MODEL, { prompt: full, steps: 6 });
   await addUse(env, 4 * 4.8 + 6 * 9.6, 'img');
   return r && r.image ? r.image : null; // base64 JPEG
