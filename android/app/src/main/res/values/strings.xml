@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">SPS Admin</string></resources>
+<resources>
+    <string name="app_name">SPS Admin</string>
+    <string name="sc_orders">🛒 অর্ডার</string>
+    <string name="sc_products">📦 প্রোডাক্ট</string>
+    <string name="sc_content">📰 কনটেন্ট স্টুডিও</string>
+    <string name="sc_chat">💬 লাইভ চ্যাট</string>
+</resources>

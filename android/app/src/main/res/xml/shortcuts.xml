@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: jump straight to a section of the panel. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="orders" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_orders" android:shortcutLongLabel="@string/sc_orders">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="bd.smartpetshop.admin"
+            android:targetClass="bd.smartpetshop.admin.MainActivity" android:data="spsbadmin://open/orders" />
+    </shortcut>
+    <shortcut android:shortcutId="products" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_products" android:shortcutLongLabel="@string/sc_products">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="bd.smartpetshop.admin"
+            android:targetClass="bd.smartpetshop.admin.MainActivity" android:data="spsbadmin://open/products" />
+    </shortcut>
+    <shortcut android:shortcutId="content" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_content" android:shortcutLongLabel="@string/sc_content">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="bd.smartpetshop.admin"
+            android:targetClass="bd.smartpetshop.admin.MainActivity" android:data="spsbadmin://open/content" />
+    </shortcut>
+    <shortcut android:shortcutId="chat" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_chat" android:shortcutLongLabel="@string/sc_chat">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="bd.smartpetshop.admin"
+            android:targetClass="bd.smartpetshop.admin.MainActivity" android:data="spsbadmin://open/chat" />
+    </shortcut>
+</shortcuts>
