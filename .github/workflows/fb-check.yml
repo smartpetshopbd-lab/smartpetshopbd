@@ -1,0 +1,18 @@
+# Facebook check: shows whether the shop's Facebook page connection can post (page, token permissions, last posts' results).
+# Read-only, never posts and never prints the token. Run by hand from the Actions tab.
+name: Facebook check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the shop
+        run: |
+          TOK=$(curl -s -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=spsb-robot" | jq -r .value)
+          curl -s -X POST -H "Authorization: Bearer $TOK" -H 'content-type: application/json' -H 'user-agent: spsb-robot' \
+            -d '{"action":"fbcheck"}' https://smartpetshopbd.pages.dev/api/robot/cron | jq .

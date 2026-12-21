@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '3.5';
+  const WEB_BUILD = '3.6';
   const fbExp = x => x === 0 ? '♾️ মেয়াদ: চিরস্থায়ী, আর কখনো টোকেন বসাতে হবে না' : x ? '⏳ মেয়াদ শেষ: ' + new Date(x * 1000).toLocaleString('bn-BD') : 'মেয়াদ: "সংযোগ পরীক্ষা" চাপলে দেখাবে';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
@@ -137,8 +137,13 @@
         busy(e.target, true);
         try {
           const j = await api('robot', { body: { action: 'publish', image: url, pid: job.p.id, name: job.p.name, price: job.p.price, head: job.head, style: job.style, caption: $('#pbCap').value, site, fb } });
-          const f = j.post.fb; toast(f ? (f.ok ? '✅ ওয়েবসাইট আর ফেসবুকে পোস্ট হয়েছে' : '⚠️ ওয়েবসাইটে হয়েছে, ফেসবুকে হয়নি: ' + f.err) : '✅ ওয়েবসাইটে পোস্ট হয়েছে', 5000);
-          closeModal(); ST.robot = null; onDone && onDone();
+          const f = j.post.fb; ST.robot = null;
+          if (f && !f.ok) { // keep it visible: a toast disappears before anyone reads it
+            modal(`<h3>⚠️ ওয়েবসাইটে পোস্ট হয়েছে, ফেসবুকে হয়নি</h3><p class="muted" style="line-height:1.7">ফেসবুক বলছে: <b>${esc(String(f.err).slice(0, 400))}</b></p><p class="muted small">রোবট সেকশনের পোস্টার তালিকায় এই পোস্টারের পাশে "📘 ফেসবুকে পোস্ট" চেপে আবার চেষ্টা করা যাবে।</p><div class="row end"><button class="btn" data-close>ঠিক আছে</button><button class="btn primary" onclick="closeModal();go('robot')">🦾 রোবট সেকশনে যাই</button></div>`);
+            return;
+          }
+          toast(f ? '✅ ওয়েবসাইট আর ফেসবুকে পোস্ট হয়েছে' : '✅ ওয়েবসাইটে পোস্ট হয়েছে', 5000);
+          closeModal(); onDone && onDone();
         } catch (er) { toast('❌ ' + er.message, 4000); busy(e.target, false); }
       };
     });
@@ -206,7 +211,7 @@
       <div class="qgrid">${q.slice(0, 120).map(({ p, s }) => `<div class="qcard ${s < 0 ? 'ex' : ''}" data-qp="${esc(p.id)}"><img loading="lazy" src="${esc(imgUrl(p.image))}" alt="">${c.pin.includes(p.id) ? '<span class="flag" style="background:var(--gold);color:#000">📌 পরেরটা</span>' : s < 0 ? '<span class="flag" style="background:#64748b">বাদ</span>' : R.fresh[p.id] && (R.last[p.id] || 0) < R.fresh[p.id] ? '<span class="flag">✨ নতুন স্টক</span>' : ''}<b>${esc(pname(p))}</b><small class="muted">${money(p.price)} · ${DAYS_AGO(R.last[p.id])}</small></div>`).join('') || empty('📦', 'স্টকে কোনো প্রোডাক্ট নেই')}</div></div>
     <div class="card"><h3>🖼️ রোবটের পোস্টগুলো <span class="r">${R.posts.length}টা</span></h3>
       <div class="posts">${R.posts.map(p => `<div class="post"><a href="../${esc(p.img)}" target="_blank"><img loading="lazy" src="../${esc(p.img)}" alt=""></a><div class="pb"><b>${esc(p.name || p.head)}</b><small class="muted" style="display:block">${tFmt(p.t)} · ${p.by === 'robot' ? '🦾 রোবট' : '👤 ' + esc(String(p.by).split('@')[0])}</small>
-        <div>${p.site ? `<span class="tag ${p.hidden ? '' : 't-delivered'}">${p.hidden ? 'সাইটে লুকানো' : '🌐 সাইটে'}</span> ` : ''}${p.fb ? (p.fb.ok ? `<a class="tag t-delivered" target="_blank" href="https://facebook.com/${esc(p.fb.id)}">📘 FB ✓</a>` : `<span class="tag t-rejected" title="${esc(p.fb.err)}">📘 FB ✗</span>`) : ''}</div>
+        <div>${p.site ? `<span class="tag ${p.hidden ? '' : 't-delivered'}">${p.hidden ? 'সাইটে লুকানো' : '🌐 সাইটে'}</span> ` : ''}${p.fb ? (p.fb.ok ? `<a class="tag t-delivered" target="_blank" href="https://facebook.com/${esc(p.fb.id)}">📘 FB ✓</a>` : `<span class="tag t-rejected" title="${esc(p.fb.err)}">📘 FB ✗</span><small class="muted" style="display:block;margin-top:4px;color:var(--pink)">ফেসবুকে যায়নি: ${esc(String(p.fb.err).slice(0, 220))}</small>`) : ''}</div>
         <div class="row">${p.fb && p.fb.ok ? '' : `<button class="btn sm primary" data-pfb="${esc(p.id)}">📘 ফেসবুকে পোস্ট</button>`}<button class="btn sm" data-pcap="${esc(p.id)}">📋</button>${p.site ? `<button class="btn sm" data-phide="${esc(p.id)}">${p.hidden ? '👁️' : '🙈'}</button>` : ''}<button class="btn sm" data-pdel="${esc(p.id)}">🗑️</button></div></div></div>`).join('') || empty('🖼️', 'এখনো কোনো পোস্টার নেই। "এখনই একটা পোস্ট বানাও" চাপুন।')}</div></div>`;
   };
   MOUNT.robot = v => {
