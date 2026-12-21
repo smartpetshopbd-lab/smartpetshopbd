@@ -47,6 +47,6 @@ ${p.name_bn ? `<p lang="bn">${esc(p.name_bn)}</p>` : ''}<div class="pr">৳${esc
 <h2 style="font-size:1.1rem;margin-top:22px">Details</h2><div class="d">${esc(String(p.desc_en || '').slice(0, 2500))}</div>${p.desc_bn ? `<div class="d" lang="bn">${esc(String(p.desc_bn).slice(0, 2500))}</div>` : ''}</div></div>
 ${related.length ? `<h2 style="font-size:1.2rem;margin-top:28px">More <a href="/c/${esc(p.cat)}">${esc(cat[0])}</a></h2><div class="rel">${related.map(r => `<a href="/p/${encodeURIComponent(r.id)}"><img loading="lazy" src="${esc(img(r).replace(PUBLIC, ''))}" alt="${esc(pname(r))}"><div>${esc(pname(r))}</div><b>৳${esc(r.price)}</b></a>`).join('')}</div>` : ''}
 <p style="margin-top:26px">Smart Pet Shop BD (স্মার্ট পেট শপ বিডি) is a trusted pet shop in Chak Mirpur, Dhaka 1216 for original cat food, cat litter, treats, toys and pet supplies. Call / WhatsApp 01993-494578.</p></main>
-<footer>© Smart Pet Shop BD · <a href="/">smartpetshopbd.pages.dev</a> · <a href="https://www.facebook.com/profile.php?id=61591828791147">Facebook</a></footer></body></html>`;
+<footer>© Smart Pet Shop BD · <a href="/">smartpetshopbd.pages.dev</a> · <a href="https://www.facebook.com/smartpetshopbd">Facebook</a></footer></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 }
