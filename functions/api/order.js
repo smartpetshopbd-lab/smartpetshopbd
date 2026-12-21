@@ -7,16 +7,15 @@ const clean = (s, m = 200) => String(s ?? '').replace(/[<>]/g, '').trim().slice(
 const phone = s => clean(s, 20).replace(/[\s-]/g, '').replace(/^\+?88/, '');
 
 // Must match assets/shop.js (Steadfast rates from Dhaka, overridable in settings.ship)
-const SHIP_DEF = { city: { h: 65, k1: 75, x: 20 }, sub: { h: 105, k1: 105, x: 20 }, out: { h: 115, k1: 135, x: 20 } };
-function shipCharge(S, z, w) { const c = Object.assign({}, SHIP_DEF[z] || SHIP_DEF.out, (S.ship && S.ship[z]) || {}); if (w <= 0.5) return +c.h; return +c.k1 + Math.ceil(Math.max(0, w - 1.2) - 1e-9) * +c.x; }
+const SHIP_DEF = { city: { h: 70, k1: 70, x: 20 }, sub: { h: 90, k1: 90, x: 20 }, out: { h: 110, k1: 130, x: 20 } };
+function shipCharge(S, z, w) { const c = Object.assign({}, SHIP_DEF[z] || SHIP_DEF.out, (S.ship && S.ship[z]) || {}); if (w <= 0.5) return +c.h; return +c.k1 + Math.ceil(Math.max(0, w - 1) - 1e-9) * +c.x; }
 function pWeight(p) {
   if (+p.weight > 0) return +p.weight;
   const s = String(p.size || '').toLowerCase().replace(',', '.'); let m;
   if ((m = s.match(/([\d.]+)\s*kg/))) return +m[1];
   if ((m = s.match(/([\d.]+)\s*(g|gm|gram|grams|ml)\b/))) return m[1] / 1000;
   if ((m = s.match(/([\d.]+)\s*(l|ltr|liter|litre)\b/))) return m[1] * 0.6;
-  const n = Math.min(+((s.match(/(\d+)\s*(pc|pcs|pair|tab|pipette)/) || [])[1] || 1), 5);
-  return ({ beds: 1.2, scratch: 1.5, travel: 1.2, litter: 1, bowls: 0.4 }[p.cat] || 0.2) * n;
+  return 0.3;
 }
 async function data(env, request, name) {
   try { const v = env.DATA && await env.DATA.get('data/' + name); if (v) return JSON.parse(v); } catch (e) {}
@@ -36,7 +35,7 @@ export async function onRequestPost({ request, env }) {
   if (!items.length) return json({ ok: false, error: 'empty' }, 400);
   const st = S || {};
   const sub = items.reduce((a, x) => a + x.price * x.q, 0);
-  const weight = items.reduce((a, x) => a + x.w * x.q, 0);
+  const weight = 0.2 + items.reduce((a, x) => a + x.w * x.q, 0);
 
   // delivery zone from district/thana (falls back to the old inside/outside choice)
   const dist = clean(b.dist, 60), upz = clean(b.upz, 60);

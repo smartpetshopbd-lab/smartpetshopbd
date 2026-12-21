@@ -771,12 +771,12 @@ VIEWS.settings = () => { const S = ST.settings; const F = [['phone', 'ফোন 
   <div class="setrow"><div class="grow"><b>অ্যাপ ইনস্টল</b><small>হোম স্ক্রিনে আইকন হিসেবে রাখুন</small></div><button class="btn sm" id="sInst">ইনস্টল</button></div>
   <div class="setrow"><div class="grow"><b>লগআউট</b><small>${esc(ST.user.email)}</small></div><button class="btn sm danger" id="sOut">লগআউট</button></div></div>`; };
 /* ---- delivery, bKash, coupons, notice bar (used by the website checkout) ---- */
-const ZONES = [['city', '🏙️ ঢাকা সিটি (সব থানা)', 65, 75, 20, '১-২ দিন'], ['sub', '🏘️ ঢাকার আশেপাশে (সাভার, কেরাণীগঞ্জ, গাজীপুর, নারায়ণগঞ্জ…)', 105, 105, 20, '২-৩ দিন'], ['out', '📦 ঢাকার বাইরে (বাকি সব জেলা)', 115, 135, 20, '২-৪ দিন']];
+const ZONES = [['city', '🏙️ ঢাকা সিটি (সব থানা)', 70, 70, 20, '১-২ দিন'], ['sub', '🏘️ ঢাকা জেলার উপজেলা (সাভার/আশুলিয়া, কেরাণীগঞ্জ, ধামরাই, দোহার, নবাবগঞ্জ)', 90, 90, 20, '২-৩ দিন'], ['out', '📦 ঢাকার বাইরে (গাজীপুর, নারায়ণগঞ্জসহ বাকি সব জেলা/উপজেলা/গ্রাম)', 110, 130, 20, '২-৪ দিন']];
 function shopSetCard(S) {
   const sh = S.ship || {}, C = S.coupons || [];
   const sel = (id, v, opts) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="card"><h3>🚚 ডেলিভারি চার্জ (Steadfast) <span class="r">চেকআউটে কাস্টমার জেলা/থানা বাছলে এই হিসাবে চার্জ দেখাবে</span></h3>
-   <p class="muted small">শুরুর রেট Steadfast-এর মিরপুর (ঢাকা) থেকে পাঠানোর রেট, ডিসেম্বর ২০২৬। আপনার মার্চেন্ট প্যানেলের রেট আলাদা হলে এখানে বদলে দিন।</p>
+   <p class="muted small">রেট MeowNest সাইটের মতো হুবহু: ১ কেজির পর প্রতি কেজিতে বাড়তি, পার্সেলের প্যাকিং ০.২ কেজি ধরা হয়। দরকার হলে এখানে বদলান।</p>
    ${ZONES.map(([z, l, h, k1, x, eta]) => { const c = sh[z] || {}; return `<div style="margin-top:12px"><b>${l}</b><div class="fields" style="margin-top:6px"><div><label>৫০০ গ্রাম পর্যন্ত ৳</label><input type="number" data-ship="${z}.h" value="${c.h ?? h}"></div><div><label>১ কেজি পর্যন্ত ৳</label><input type="number" data-ship="${z}.k1" value="${c.k1 ?? k1}"></div><div><label>প্রতি বাড়তি কেজি ৳</label><input type="number" data-ship="${z}.x" value="${c.x ?? x}"></div><div><label>ডেলিভারি সময়</label><input data-ship="${z}.eta" value="${esc(c.eta ?? eta)}"></div></div></div>`; }).join('')}
    <div class="fields" style="margin-top:12px"><div><label>ফ্রি ডেলিভারি কোথায়</label>${sel('sFreeZone', S.free_zone || 'all', [['all', 'সব জায়গায়'], ['city', 'শুধু ঢাকা সিটিতে']])}</div></div></div>
   <div class="card"><h3>💳 bKash পেমেন্ট <span class="r">সাইটের চেকআউটে এই নম্বর দেখাবে</span></h3><div class="fields">
