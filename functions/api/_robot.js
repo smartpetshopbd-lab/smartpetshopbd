@@ -129,7 +129,7 @@ function caption(p, S, origin, head, body = '') {
     `🚚 সারা বাংলাদেশে হোম ডেলিভারি${free ? ` · ${tk(free)}+ অর্ডারে ফ্রি ডেলিভারি` : ''}`,
     `✅ ১০০% অরিজিনাল প্রোডাক্ট · ক্যাশ অন ডেলিভারি`, '',
     `🛒 অর্ডার করুন: ${origin}/#p=${encodeURIComponent(p.id)}`,
-    `📞 ${S.phone || ''} (কল/WhatsApp)`, `📍 ${S.address_bn || 'মিরপুর, ঢাকা'}`, '',
+    `📞 ${S.phone || ''} (কল/WhatsApp)`, `🏠 শুধু হোম ডেলিভারি · ঢাকা ও সারা বাংলাদেশ`, '',
     `#SmartPetShopBD #CatLoversBD #PetShopDhaka #${(p.brand || 'PetCare').replace(/[^A-Za-z0-9]/g, '')} #${(CAT_BN[p.cat] ? p.cat : 'pet').replace(/^./, c => c.toUpperCase())}BD`]
     .filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
@@ -147,7 +147,7 @@ export async function aiCopy(env, p, S, origin, opts = {}) {
   if (!env.AI) return templateCopy(p, S, origin);
   const use = await getUse(env); if (use.n > AI_DAILY * 0.95) return templateCopy(p, S, origin);
   const off = +p.old > +p.price ? Math.round((1 - p.price / p.old) * 100) : 0;
-  const sys = `You are the senior Bangla copywriter of Smart Pet Shop BD, a premium pet shop in Mirpur, Dhaka. You write poster copy exactly like the best Bangladeshi pet shop pages (for example Amarpet and Arogga's pet section):
+  const sys = `You are the senior Bangla copywriter of Smart Pet Shop BD, a premium online pet shop in Dhaka (home delivery only, no walk-in shop). You write poster copy exactly like the best Bangladeshi pet shop pages (for example Amarpet and Arogga's pet section):
 - The headline is a warm, emotional two-part hook about the pet and the owner's love, not the product name. Part 1 sets the feeling, part 2 is the highlighted promise. Examples: "আদরের যত্ন|প্রতিটা বাটিতে", "ওর খাবারে,|যত্নের নতুন স্বাদ", "গন্ধমুক্ত ঘর,|পরিষ্কার জীবন", "খেলা মানেই|সুস্থ থাকা".
 - The product line stays in English (brand + product + size), short and clean.
 - Then 2-3 tick-mark benefit points in simple Bangla, each 2-4 words, only from the real product details (protein, coat, digestion, odour control, kitten, adult...).

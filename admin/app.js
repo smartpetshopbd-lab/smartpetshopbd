@@ -673,9 +673,9 @@ MOUNT.banners = v => {
 
 /* ---- facebook posts ---- */
 const CAPS = [
-  p => `🐾 ${pname(p)}${p.size ? ' (' + p.size + ')' : ''}\n\n💖 আপনার আদরের বিড়ালের জন্য সেরা পছন্দ!\n💰 দাম মাত্র ${money(p.price)}${p.old > p.price ? ` (আগে ${money(p.old)})` : ''}\n✅ ১০০% অরিজিনাল\n🚚 সারা বাংলাদেশে হোম ডেলিভারি\n\n📩 অর্ডার করতে ইনবক্স করুন বা ওয়েবসাইট থেকে অর্ডার করুন 👇\n${SITE}#p=${p.id}\n📞 ${ST.settings.phone || ''}\n\n#SmartPetShopBD #CatFood #CatLoversBD #Mirpur #Dhaka`,
-  p => `🔥 অফার অ্যালার্ট! 🔥\n\n${pname(p)}\n${p.old > p.price ? `❌ আগের দাম ${money(p.old)}\n✅ এখন মাত্র ${money(p.price)} 🎉` : `✅ দাম ${money(p.price)}`}\n\nস্টক সীমিত, তাই দেরি না করে আজই অর্ডার করুন! 🏃‍♀️\n🛒 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #Offer #PetShopBD #CatFoodBD`,
-  p => `😺 বিড়াল খুশি তো আপনিও খুশি!\n\n${p.brand ? p.brand + '-এর ' : ''}${pname(p)} এখন Smart Pet Shop BD-তে।\n${(p.desc_bn || p.desc_en || '').split('\n')[0].slice(0, 140)}\n\n💵 ${money(p.price)} | 🚚 ঢাকায় ১-২ দিনে ডেলিভারি\n👉 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #CatCare #PetLoversBangladesh`,
+  p => `🐾 ${pname(p)}${p.size ? ' (' + p.size + ')' : ''}\n\n💖 আপনার আদরের বিড়ালের জন্য সেরা পছন্দ!\n💬 দাম ও অফার জানতে ইনবক্স করুন\n✅ ১০০% অরিজিনাল\n🚚 সারা বাংলাদেশে হোম ডেলিভারি · ক্যাশ অন ডেলিভারি\n\n📩 অর্ডার করতে ইনবক্স করুন বা ওয়েবসাইট থেকে অর্ডার করুন 👇\n${SITE}#p=${p.id}\n📞 ${ST.settings.phone || ''}\n\n#SmartPetShopBD #CatFood #CatLoversBD #PetShopDhaka`,
+  p => `🔥 অফার অ্যালার্ট! 🔥\n\n${pname(p)}\n${p.old > p.price ? `🎉 এখন ${Math.round((1 - p.price / p.old) * 100)}% ছাড় চলছে!` : '✨ এখন স্টকে আছে'}\n💬 দাম জানতে ইনবক্স করুন\n\nস্টক সীমিত, তাই দেরি না করে আজই অর্ডার করুন! 🏃‍♀️\n🛒 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #Offer #PetShopBD #CatFoodBD`,
+  p => `😺 বিড়াল খুশি তো আপনিও খুশি!\n\n${p.brand ? p.brand + '-এর ' : ''}${pname(p)} এখন Smart Pet Shop BD-তে।\n${(p.desc_bn || p.desc_en || '').split('\n')[0].slice(0, 140)}\n\n💬 দাম জানতে ইনবক্স করুন | 🚚 ঢাকায় ১-২ দিনে ডেলিভারি\n👉 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #CatCare #PetLoversBangladesh`,
 ];
 VIEWS.fbposts = async () => { ST.posts = await store.get('posts', []);
   return `<div class="grid g2"><div class="card"><h3>✨ প্রোডাক্ট থেকে পোস্ট বানান</h3><label>প্রোডাক্ট</label><input id="fpQ" placeholder="🔎 খুঁজুন…" list="fpList"><datalist id="fpList">${ST.products.map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>
