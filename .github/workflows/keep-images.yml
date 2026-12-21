@@ -1,0 +1,42 @@
+# Makes sure every product/banner photo that was added as an outside link has our own stored copy.
+# Runs after each deploy of main and once a week; it simply opens each photo through /api/img,
+# which saves a permanent copy in our Cloudflare storage the first time.
+name: Keep photos on our own server
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 21 * * 0'
+  workflow_dispatch:
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for Cloudflare deploy
+        if: github.event_name == 'push'
+        run: sleep 180
+      - name: Store outside photos
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.parse
+          site = 'https://smartpetshopbd.pages.dev'
+          def get(u):
+              req = urllib.request.Request(u, headers={'User-Agent': 'spsb-keep-images'})
+              return urllib.request.urlopen(req, timeout=60)
+          urls = set()
+          for f in ['products', 'settings', 'reviews']:
+              try: d = json.load(get(f'{site}/data/{f}.json'))
+              except Exception as e: print('skip', f, e); continue
+              items = d if isinstance(d, list) else (d.get('banners') or []) + [d]
+              for x in items:
+                  u = isinstance(x, dict) and x.get('image')
+                  if u and u.startswith('https://') and 'smartpetshopbd' not in u: urls.add(u)
+          ok = bad = 0
+          for u in sorted(urls):
+              try:
+                  r = get(f'{site}/api/img?u=' + urllib.parse.quote(u, safe=''))
+                  r.read(); ok += 1
+              except Exception as e:
+                  bad += 1; print('FAILED', u, e)
+          print(f'{ok} photos stored, {bad} failed, of {len(urls)}')
+          PY

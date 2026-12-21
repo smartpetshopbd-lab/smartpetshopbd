@@ -16,5 +16,32 @@
  "time_outside_bn": "২-৪ দিন",
  "time_inside_en": "1-2 days",
  "time_outside_en": "2-4 days",
- "free_delivery": 1000
+ "free_delivery": 1000,
+ "bkash_number": "01993494578",
+ "bkash_kind": "personal",
+ "pay_mode": "cod",
+ "free_zone": "all",
+ "ship": {
+  "city": {
+   "h": 65,
+   "k1": 75,
+   "x": 20,
+   "eta": "১-২ দিন"
+  },
+  "sub": {
+   "h": 105,
+   "k1": 105,
+   "x": 20,
+   "eta": "২-৩ দিন"
+  },
+  "out": {
+   "h": 115,
+   "k1": 135,
+   "x": 20,
+   "eta": "২-৪ দিন"
+  }
+ },
+ "notice": "🎁 ৳1000+ অর্ডারে ফ্রি ডেলিভারি · bKash-এ সহজ পেমেন্ট · সারা বাংলাদেশে Steadfast হোম ডেলিভারি",
+ "notice_on": true,
+ "coupons": []
 }

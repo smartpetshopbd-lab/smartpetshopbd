@@ -21,16 +21,16 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600;1,700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600;1,700&family=Outfit:wght@300;400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"PetStore","@id":"https://smartpetshopbd.pages.dev/#store","name":"Smart Pet Shop BD","slogan":"Happy Pets, Happy Life","url":"https://smartpetshopbd.pages.dev/","logo":"https://smartpetshopbd.pages.dev/assets/logo.png","image":"https://smartpetshopbd.pages.dev/assets/og-image.jpg","telephone":"+8801993494578","email":"smartpetshopbd77@gmail.com","priceRange":"৳","currenciesAccepted":"BDT","paymentAccepted":"bKash","address":{"@type":"PostalAddress","streetAddress":"Chak Mirpur","addressLocality":"Dhaka","postalCode":"1216","addressCountry":"BD"},"areaServed":"Bangladesh","brand":[{"@type":"Brand","name":"Reflex Plus"},{"@type":"Brand","name":"Royal Canin"},{"@type":"Brand","name":"Versele-Laga Lara"},{"@type":"Brand","name":"Bioline"},{"@type":"Brand","name":"Clean+"}]},
 {"@type":"WebSite","@id":"https://smartpetshopbd.pages.dev/#site","url":"https://smartpetshopbd.pages.dev/","name":"Smart Pet Shop BD","inLanguage":"en"},
 {"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"How do I order from Smart Pet Shop BD?","acceptedAnswer":{"@type":"Answer","text":"Add products to your cart and tap Order on WhatsApp or Messenger, or call 01993-494578. We confirm your order and deliver to your home."}},
-{"@type":"Question","name":"Do you deliver outside Dhaka?","acceptedAnswer":{"@type":"Answer","text":"Yes, home delivery all over Bangladesh. Inside Dhaka ৳70 (1-2 days), outside Dhaka ৳130 (2-4 days). Free delivery on orders over ৳1000."}},
+{"@type":"Question","name":"How do I order from Smart Pet Shop BD?","acceptedAnswer":{"@type":"Answer","text":"Add products to your cart and check out on the website with bKash, or tap Order on WhatsApp, or call 01993-494578. We confirm your order and deliver to your home with Steadfast Courier."}},
+{"@type":"Question","name":"Do you deliver outside Dhaka?","acceptedAnswer":{"@type":"Answer","text":"Yes, home delivery to all 64 districts by Steadfast Courier. Dhaka city from ৳65-75 (1-2 days), Dhaka sub-areas from ৳105 (2-3 days), outside Dhaka from ৳115-135 (2-4 days); the checkout shows the exact charge for your thana. Free delivery on orders over ৳1000."}},
 {"@type":"Question","name":"Is your cat food original?","acceptedAnswer":{"@type":"Answer","text":"Yes, we only sell original, sealed cat food and litter with expiry dates."}},
-{"@type":"Question","name":"How can I pay?","acceptedAnswer":{"@type":"Answer","text":"You can pay with bKash. We share the payment details when we confirm your order."}}
+{"@type":"Question","name":"How can I pay?","acceptedAnswer":{"@type":"Answer","text":"Cash on delivery – pay when the parcel arrives. You can also pay in advance with bKash Send Money at checkout."}}
 ]}
 ]}
 </script>
@@ -40,7 +40,7 @@
  --gold:#c9952b;--gold2:#e7bf62;--goldl:#f7e0a3;--cream:#fdf7ee;--cream2:#f6ead6;--line:#eee0c8;
  --pink:#e6427d;--pink2:#ff93b8;--pinks:#ffe3ec;--green:#1f9d55;--amber:#e08a00;--red:#c2394a;
  --ink:#2a1a10;--muted:#8a6f5a;--r:18px;--sh:0 18px 40px -22px rgba(42,22,8,.45);
- --fd:'Playfair Display',Georgia,serif;--fb:'Outfit',system-ui,-apple-system,sans-serif;--hh:62px;
+ --fd:'Playfair Display',Georgia,serif;--fb:'Outfit','Hind Siliguri',system-ui,-apple-system,sans-serif;--hh:62px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;overflow-x:clip;scroll-padding-top:calc(var(--hh) + 10px)}
@@ -397,6 +397,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
 @media(max-width:760px){#totop{bottom:calc(92px + env(safe-area-inset-bottom));right:14px;width:40px;height:40px}}
 .lb{position:fixed;inset:0;background:#000d;z-index:140;display:none;place-items:center;padding:20px}.lb.open{display:grid}.lb img{max-height:90vh;border-radius:12px}
 </style>
+<link rel="stylesheet" href="assets/shop.css?v=3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -424,10 +425,11 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
  <div class="wrap nav">
   <a href="#home" class="brand" aria-label="Smart Pet Shop BD home"><img src="assets/logo-sm.webp" alt="Smart Pet Shop BD logo" width="38" height="38"><span><em>Smart</em> Pet Shop <b>BD</b></span></a>
   <nav class="menu" id="menu">
-   <a href="#home">Home</a><a href="#categories">Categories</a><a href="#shop">Shop</a><a href="#why">Why Us</a><a href="#reviews">Reviews</a><a href="#contact">Contact</a>
+   <a href="#home">Home</a><a href="#categories">Categories</a><a href="#shop">Shop</a><a href="#why">Why Us</a><a href="#reviews">Reviews</a><a href="#track" data-track="">Track order</a><a href="#contact">Contact</a>
   </nav>
   <div class="hicons">
    <button class="hbtn hide-sm" id="hSearch" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+   <button class="hbtn" data-wishlist aria-label="Wishlist"><span style="font-size:1.25rem;line-height:1">♡</span><span class="cnt" id="cnt3">0</span></button>
    <button class="hbtn" id="hCart" aria-label="Open cart"><svg class="i"><use href="#i-cart"/></svg><span class="cnt" id="cnt1">0</span></button>
    <button class="hbtn burger" id="burger" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
   </div>
@@ -446,7 +448,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
     <a href="#shop" class="btn b-gold"><svg class="i"><use href="#i-cart"/></svg>Shop now</a>
     <a href="#" class="btn b-glass js-wa"><svg class="i"><use href="#i-wa"/></svg>WhatsApp</a>
    </div>
-   <div class="trust"><span><i>✓</i>Original brands</span><span><i>✓</i>Nationwide delivery</span><span><i>✓</i>bKash payment</span></div>
+   <div class="trust"><span><i>✓</i>Original brands</span><span><i>✓</i>Nationwide delivery</span><span><i>✓</i>Cash on delivery</span></div>
    <div class="hstats"><div><b data-count="379" id="pcount">0</b><span>PRODUCTS</span></div><div><b data-count="64">0</b><span>DISTRICTS</span></div><div><b data-count="100">0</b><span>% ORIGINAL</span></div></div>
   </div>
   <div class="show" id="show" aria-hidden="true"><i class="ring"></i></div>
@@ -469,14 +471,21 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
  </div>
 </section>
 
+<section id="recent" hidden style="padding:0 0 10px">
+ <div class="wrap">
+  <div class="sh"><div><span class="k">For you</span><h2>Recently <em>viewed</em></h2></div></div>
+  <div class="rail" id="rrail"></div>
+ </div>
+</section>
 <section id="shop" style="padding-top:20px">
  <div class="wrap">
-  <div class="sh"><div><span class="k">Our store</span><h2>All <em>products</em></h2><p>Add to cart, then send your order on WhatsApp or Messenger in one tap.</p></div></div>
+  <div class="sh"><div><span class="k">Our store</span><h2>All <em>products</em></h2><p>Add to cart and check out on the site with bKash – or send your order on WhatsApp in one tap.</p></div></div>
  </div>
  <div class="bar"><div class="wrap">
   <div class="row">
    <label class="search"><span class="sr">Search products</span><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search food, litter, brand…" autocomplete="off"></label>
    <select class="sort" id="sort" aria-label="Sort"><option value="pop">Popular</option><option value="new">Discounts first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select>
+   <select class="sort" id="brandf" aria-label="Brand"><option value="">All brands</option></select>
    <label class="tog"><input type="checkbox" id="instock"> In stock</label>
   </div>
   <div class="chips" id="chips"></div>
@@ -491,7 +500,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
 
 <section style="padding-top:10px">
  <div class="wrap"><div class="promo rv">
-  <div><span class="k" style="color:var(--goldl);letter-spacing:.24em;font-size:.74rem;text-transform:uppercase">Delivery</span><h2>Home delivery <em>all over Bangladesh</em></h2><p>Order by WhatsApp, Messenger or phone. Pay easily with bKash.</p></div>
+  <div><span class="k" style="color:var(--goldl);letter-spacing:.24em;font-size:.74rem;text-transform:uppercase">Delivery</span><h2>Home delivery <em>all over Bangladesh</em></h2><p>Delivered by Steadfast Courier to all 64 districts. Order on the site or on WhatsApp, pay easily with bKash.</p><a href="#track" data-track="" class="btn b-glass" style="margin-top:14px">📍 Track your order</a></div>
   <div class="dl" id="dl"></div>
  </div></div>
 </section>
@@ -513,8 +522,8 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
   <div class="sh c"><div><span class="k">How to order</span><h2>Order in <em>3 easy steps</em></h2></div></div>
   <div class="steps">
    <div class="step rv"><h3>Add to cart</h3><p>Browse categories or search, then tap “Add to cart”.</p></div>
-   <div class="step rv"><h3>Send your order</h3><p>Open the cart, add your address and tap WhatsApp or Messenger – your full order list is filled in.</p></div>
-   <div class="step rv"><h3>Receive at home</h3><p>We confirm the order, you pay with bKash and we deliver to your door.</p></div>
+   <div class="step rv"><h3>Check out</h3><p>Open the cart, pick your district &amp; thana to see the exact delivery charge, then order on the site with bKash – or tap WhatsApp.</p></div>
+   <div class="step rv"><h3>Receive at home</h3><p>We confirm your order and Steadfast delivers to your door. Track it any time with your order number.</p></div>
   </div>
  </div>
 </section>
@@ -532,13 +541,14 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
    <div class="sh" style="margin-bottom:12px"><div><span class="k">About us</span><h2>Mirpur’s trusted <em>pet shop</em></h2></div></div>
    <p>Smart Pet Shop BD is a pet supply shop in Chak Mirpur, Dhaka. We bring you original cat food, cat litter, toys and pet essentials at fair prices – delivered anywhere in Bangladesh.</p>
    <p>Popular brands like Reflex Plus, Royal Canin, Versele-Laga Lara, Bioline and Clean+ are always on our shelves. Our goal is simple: Happy Pets, Happy Life.</p>
-   <ul class="ticks"><li>Original imported brands</li><li>Home delivery nationwide</li><li>bKash payment</li><li>Friendly pet advice</li></ul>
+   <ul class="ticks"><li>Original imported brands</li><li>Home delivery nationwide</li><li>Cash on delivery &amp; bKash</li><li>Friendly pet advice</li></ul>
   </div>
   <div class="rv">
    <div class="sh" style="margin-bottom:12px"><div><span class="k">FAQ</span><h2>Questions? <em>Answers.</em></h2></div></div>
-   <details><summary>How do I order?</summary><p>Add products to your cart, open the cart and tap “Order on WhatsApp” or “Messenger”. You can also call 01993-494578.</p></details>
+   <details><summary>How do I order?</summary><p>Add products to your cart, open the cart and tap “Checkout” to order on the site with bKash. Prefer chatting? Tap “WhatsApp” – your order list is filled in. You can also call 01993-494578.</p></details>
    <details><summary>What are the delivery charges?</summary><p id="faqDel">Inside Dhaka ৳70 (1–2 days), outside Dhaka ৳130 (2–4 days). Free delivery on orders over ৳1,000.</p></details>
-   <details><summary>How do I pay?</summary><p>Pay with bKash. We share the payment details when we confirm your order.</p></details>
+   <details><summary>How do I pay?</summary><p>Cash on delivery – pay when you receive your parcel. If you prefer, you can pay in advance with bKash Send Money at checkout and enter your TrxID.</p></details>
+   <details><summary>How do I track my order?</summary><p>Tap “Track order” and enter your order number and phone number to see if it is confirmed, on the way or delivered.</p></details>
    <details><summary>Is your cat food original?</summary><p>Yes – we only sell original, sealed products with expiry dates.</p></details>
    <details><summary>Which cat litter is best?</summary><p>Clumping litter (like Clean+) is great for odour control and easy cleaning; bentonite litter is a budget-friendly choice. Message us for advice.</p></details>
   </div>
@@ -577,10 +587,10 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
 <button id="totop" aria-label="Back to top" onclick="scrollTo({top:0})"><svg class="i"><use href="#i-up"/></svg></button>
 <nav class="bnav" aria-label="Quick menu">
  <a href="#home"><svg class="i"><use href="#i-home"/></svg>Home</a>
- <a href="#categories"><svg class="i"><use href="#i-grid"/></svg>Categories</a>
+ <a href="#shop"><svg class="i"><use href="#i-grid"/></svg>Shop</a>
  <button id="bCart"><svg class="i"><use href="#i-cart"/></svg>Cart<span class="cnt" id="cnt2">0</span></button>
  <a class="wa js-wa" href="#"><svg class="i"><use href="#i-wa"/></svg>WhatsApp</a>
- <a class="js-call" href="#"><svg class="i"><use href="#i-phone"/></svg>Call</a>
+ <a href="#track" data-track=""><svg class="i"><use href="#i-truck"/></svg>Track</a>
 </nav>
 
 <div class="ov" id="ov"></div>
@@ -589,6 +599,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
  <div class="db" id="cbody"></div>
  <div class="df" id="cfoot"></div>
 </aside>
+<div class="co" id="co" role="dialog" aria-modal="true" aria-label="Checkout"><div class="cobox" id="cobox"></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 <div class="lb" id="lb"><img id="lbimg" alt=""></div>
@@ -596,11 +607,12 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let S={phone:"01993-494578",whatsapp:"8801993494578",messenger:"",facebook:"https://www.facebook.com/search/top?q=SMART%20PET%20SHOP%20BD",fee_inside:70,fee_outside:130,free_delivery:1000,time_inside_en:"1-2 days",time_outside_en:"2-4 days"};
-let P=[],R=[],filt='all',sub='',sortBy='pop',shown=20,onlyIn=false;
+let P=[],R=[],filt='all',sub='',sortBy='pop',shown=20,onlyIn=false,brandF='';
 const CATS={food:'Cat Food',treats:'Treats & Snacks',litter:'Cat Litter',toys:'Toys',scratch:'Scratchers',beds:'Beds & Houses',groom:'Grooming',bath:'Bath & Shampoo',bowls:'Bowls & Feeders',collar:'Collars & Harness',health:'Health & Vitamins',travel:'Travel & Carriers'};
 const SUBS={dry:'Dry food',kitten:'Kitten food',wet:'Wet food',catnip:'Catnip',creamy:'Creamy treats',crunchy:'Crunchy treats',box:'Litter box',clean:'Clumping',sand:'Bentonite / sand',balls:'Balls',smart:'Smart toys',wand:'Wands',trees:'Cat trees',beds:'Beds',hammock:'Hammock',houses:'Houses',brush:'Brushes',care:'Eye & ear care',nails:'Nail care',cond:'Conditioner',shampoo:'Shampoo',tools:'Bath tools',bowl:'Bowls',feeder:'Feeders',water:'Water',collars:'Collars',harness:'Harness',tags:'Tags',digest:'Digestion & deworm',flea:'Flea & tick',vit:'Vitamins',bag:'Bags',cage:'Cage',carrier:'Carriers'};
 const CIMG={food:'cat-food',treats:'cat-treats',litter:'cat-litter',toys:'cat-toys',scratch:'cat-scratch',beds:'cat-beds',groom:'cat-groom',bath:'cat-bath',bowls:'cat-bowls',collar:'cat-collar',health:'cat-health',travel:'cat-travel'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const imgSrc=u=>/^https:\/\//.test(u||'')&&!String(u).startsWith(location.origin)?'api/img?u='+encodeURIComponent(u):u;
 const money=n=>'৳'+Number(n||0).toLocaleString('en-IN');
 const name=p=>p.name_en||p.name_bn||'';
 const oos=p=>p.stock===false;
@@ -619,7 +631,7 @@ const saveCart=()=>localStorage.setItem('spsCart',JSON.stringify(cart));
 const items=()=>Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id===id),q})).filter(x=>x.p&&!oos(x.p));
 const count=()=>items().reduce((a,x)=>a+x.q,0);
 const subtotal=()=>items().reduce((a,x)=>a+x.p.price*x.q,0);
-const fee=()=>{const s=subtotal();if(!s)return 0;if(S.free_delivery&&s>=S.free_delivery)return 0;return area==='in'?S.fee_inside:S.fee_outside};
+const fee=()=>shipFee();
 function setQty(id,q,src){const had=cart[id]||0;if(q<=0)delete cart[id];else cart[id]=q;saveCart();syncCart();
  if(q>had&&src){fly(src);toast(id)}}
 function syncCart(){const c=count();['#cnt1','#cnt2'].forEach(s=>{const e=$(s);e.textContent=c;e.classList.toggle('on',c>0);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')});
@@ -634,24 +646,22 @@ function fly(src){const im=src.closest('.card,.mbox')?.querySelector('img');cons
 let tt;function toast(id){const p=P.find(x=>x.id===id);const t=$('#toast');t.innerHTML=`✓ Added to cart <a href="#" data-opencart>View cart</a>`;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 function orderText(){const it=items();let m=`Hello Smart Pet Shop BD! I want to order:\n\n`;
  it.forEach((x,i)=>m+=`${i+1}. ${name(x.p)}${x.p.size?' ('+x.p.size+')':''} × ${x.q} = ${money(x.p.price*x.q)}\n`);
- m+=`\nSubtotal: ${money(subtotal())}\nDelivery (${area==='in'?'Inside Dhaka':'Outside Dhaka'}): ${fee()?money(fee()):'FREE'}\nTotal: ${money(subtotal()+fee())}\nPayment: bKash\n`;
- if(cust.name||cust.phone||cust.addr)m+=`\nName: ${cust.name||''}\nPhone: ${cust.phone||''}\nAddress: ${cust.addr||''}\n`;if(cust.note)m+=`Note: ${cust.note}\n`;return m}
+ const z=zone(),d=disc();m+=`\nSubtotal: ${money(subtotal())}\n`+(d?`Coupon ${couponObj().code}: -${money(d)}\n`:'')+`Delivery${z?' ('+ZN_EN[z]+')':''}: ${feeKnown()?(fee()?money(fee()):'FREE'):'to confirm'}\nTotal: ${money(grand())}\nPayment: Cash on delivery / bKash\n`;
+ if(cust.name||cust.phone||cust.addr||cust.dist)m+=`\nName: ${cust.name||''}\nPhone: ${cust.phone||''}\nAddress: ${[cust.addr,cust.upz,cust.dist].filter(Boolean).join(', ')}\n`;if(cust.note)m+=`Note: ${cust.note}\n`;return m}
 function drawCart(){const it=items(),s=subtotal(),fr=S.free_delivery||0;
  if(!it.length){$('#cbody').innerHTML=`<div class="cempty"><div>🛒</div><p style="margin:8px 0 16px">Your cart is empty.</p><button class="btn b-dark" data-close data-go-shop>Start shopping</button></div>`;$('#cfoot').innerHTML='';return}
  const need=fr-s;
  $('#cbody').innerHTML=(fr?`<div class="fbar">${need>0?`Add <b>${money(need)}</b> more for <b>FREE delivery</b> 🎁`:`🎉 You’ve unlocked <b>FREE delivery!</b>`}<div class="tk"><i style="width:${Math.min(100,s/fr*100)}%"></i></div></div>`:'')+
  it.map(x=>`<div class="ci2"><img src="${esc(x.p.image||'assets/logo-sm.webp')}" alt=""><div><h4>${esc(name(x.p))}</h4><small>${esc(x.p.size||'')} · ${money(x.p.price)}</small><div class="q"><button data-dec="${esc(x.p.id)}">−</button><b>${x.q}</b><button data-inc="${esc(x.p.id)}">+</button><button class="rm" data-rm="${esc(x.p.id)}">Remove</button></div></div><b>${money(x.p.price*x.q)}</b></div>`).join('')+
- `<div class="frm"><label>Delivery area</label><div class="seg"><button data-area="in" class="${area==='in'?'on':''}">Inside Dhaka<small>${money(S.fee_inside)} · ${esc(S.time_inside_en||'1-2 days')}</small></button><button data-area="out" class="${area==='out'?'on':''}">Outside Dhaka<small>${money(S.fee_outside)} · ${esc(S.time_outside_en||'2-4 days')}</small></button></div>
- <label for="cn">Your name</label><input id="cn" data-c="name" value="${esc(cust.name||'')}" placeholder="Full name" autocomplete="name">
- <label for="cp">Phone</label><input id="cp" data-c="phone" value="${esc(cust.phone||'')}" placeholder="01XXXXXXXXX" inputmode="tel" autocomplete="tel">
- <label for="ca">Delivery address</label><textarea id="ca" data-c="addr" rows="2" placeholder="House, road, area, district" autocomplete="street-address">${esc(cust.addr||'')}</textarea>
- <label for="cno">Note (optional)</label><input id="cno" data-c="note" value="${esc(cust.note||'')}" placeholder="Anything we should know?"></div>`;
+ `<div class="frm"><label>📍 ডেলিভারি কোথায়? <small style="font-weight:400;color:var(--muted)">Delivery location</small></label>${locBlock('cloc')}
+ <label for="cpn">🎟️ কুপন কোড</label><div class="cpn"><input id="cpn" value="${esc(couponObj()?couponObj().code:'')}" placeholder="কুপন থাকলে লিখুন" style="text-transform:uppercase"><button data-coupon>${couponObj()?'✓ যুক্ত':'যোগ করুন'}</button></div>${couponObj()&&disc()?`<p class="cpm ok">🎉 ${money(disc())} ছাড় যোগ হয়েছে</p>`:'<p class="cpm" id="cpm"></p>'}</div>`;
  drawFoot()}
-function drawFoot(){if(!items().length)return;$('#cfoot').innerHTML=`<div class="sum"><div><span>Subtotal (${count()} items)</span><b>${money(subtotal())}</b></div><div><span>Delivery</span><b>${fee()?money(fee()):'FREE'}</b></div><div class="tot"><span>Total</span><span>${money(subtotal()+fee())}</span></div></div>
- <div class="btns"><a class="btn b-wa" href="${waLink(orderText())}" target="_blank" rel="noopener"><svg class="i"><use href="#i-wa"/></svg>WhatsApp</a><a class="btn b-ms" href="#" data-msorder><svg class="i"><use href="#i-ms"/></svg>Messenger</a></div>
- <p class="note">Your order list is filled in automatically · Pay with bKash after confirmation</p>`}
+function drawFoot(){if(!items().length)return;const d=disc();$('#cfoot').innerHTML=`<div class="sum"><div><span>Subtotal (${count()} items)</span><b>${money(subtotal())}</b></div>${d?`<div class="dsc"><span>কুপন ছাড়</span><b>−${money(d)}</b></div>`:''}<div><span>Delivery${zone()?' · '+ZN_EN[zone()]:''}</span><b>${feeKnown()?(fee()?money(fee()):'FREE'):'—'}</b></div><div class="tot"><span>Total</span><span>${money(grand())}</span></div></div>
+ <button class="btn b-gold full co-go" data-checkout>অর্ডার করুন · Checkout <svg class="i"><use href="#i-r"/></svg></button>
+ <div class="btns"><a class="btn b-wa" href="${waLink(orderText())}" target="_blank" rel="noopener"><svg class="i"><use href="#i-wa"/></svg>WhatsApp-এ অর্ডার</a><a class="btn b-ms" href="#" data-msorder><svg class="i"><use href="#i-ms"/></svg>Messenger</a></div>
+ <p class="note">💵 ক্যাশ অন ডেলিভারি বা bKash · 🚚 Steadfast হোম ডেলিভারি · WhatsApp-এ চাপলে পুরো অর্ডার লিস্ট নিজে থেকে লেখা হয়ে যাবে</p>`}
 function openCart(){drawCart();$('#drawer').classList.add('open');$('#ov').classList.add('open');document.body.style.overflow='hidden'}
-function closeAll(){$('#drawer').classList.remove('open');$('#modal').classList.remove('open');$('#ov').classList.remove('open');document.body.style.overflow='';if(location.hash.startsWith('#p='))history.replaceState(null,'',location.pathname+location.search)}
+function closeAll(){$('#drawer').classList.remove('open');$('#modal').classList.remove('open');$('#mbox').classList.remove('mtrk');$('#ov').classList.remove('open');document.body.style.overflow='';if(location.hash.startsWith('#p='))history.replaceState(null,'',location.pathname+location.search)}
 $('#cbody').addEventListener('input',e=>{const k=e.target.dataset.c;if(!k)return;cust[k]=e.target.value;localStorage.setItem('spsCust',JSON.stringify(cust));drawFoot()});
 
 /* ---------- product card ---------- */
@@ -659,7 +669,7 @@ function card(p,i=0){const o=off(p),out=oos(p);
  const tags=(o?`<span class="tag off">-${o}%</span>`:'')+(out?'':p.low&&p.qty?`<span class="tag low">Only ${p.qty} left</span>`:p.featured?`<span class="tag hot">★ Best seller</span>`:'');
  const st=out?`<span class="st out"><i></i>Out of stock</span>`:p.low?`<span class="st lo"><i></i>${p.qty?'Only '+p.qty+' left':'Low stock'}</span>`:`<span class="st in"><i></i>In stock</span>`;
  return `<article class="card rv${out?' oos':''}" style="transition-delay:${(i%5)*.05}s">
- <div class="ph" data-open="${esc(p.id)}"><div class="tags">${tags}</div>${out?'<div class="oosv"><span>Sold out</span></div>':''}${imgTag(p)}<span class="qv">Quick view</span></div>
+ <div class="ph" data-open="${esc(p.id)}"><div class="tags">${tags}</div>${wishBtn(p)}${out?'<div class="oosv"><span>Sold out</span></div>':''}${imgTag(p)}<span class="qv">Quick view</span></div>
  <div class="bd"><span class="br">${esc(p.brand||'Smart Pet Shop')}</span><h3 data-open="${esc(p.id)}">${esc(name(p))}</h3>${p.size?`<span class="sz">${esc(p.size)}</span>`:''}${st}
  <div class="pr"><b>${money(p.price)}</b>${p.old>p.price?`<s>${money(p.old)}</s>`:''}</div><div data-cartslot="${esc(p.id)}">${cartBtn(p)}</div></div></article>`}
 function skeleton(n){return Array.from({length:n},()=>`<div class="sk"><div class="a"></div><div class="b"></div><div class="c"></div></div>`).join('')}
@@ -671,7 +681,7 @@ function renderCats(){const cnt={};P.forEach(p=>cnt[p.cat]=(cnt[p.cat]||0)+1);co
  const subs=[...new Set(P.filter(p=>p.cat===filt).map(p=>p.sub).filter(Boolean))];
  $('#subs').innerHTML=filt==='all'||subs.length<2?'':`<button data-s="" class="${sub===''?'on':''}">All ${CATS[filt]}</button>`+subs.map(x=>`<button data-s="${esc(x)}" class="${sub===x?'on':''}">${esc(SUBS[x]||x)}</button>`).join('')}
 function list(){const q=($('#q').value||'').toLowerCase().trim();
- return P.filter(p=>(filt==='all'||p.cat===filt)&&(!sub||p.sub===sub)&&(!onlyIn||!oos(p))&&(!q||[p.name_en,p.name_bn,p.brand,CATS[p.cat],SUBS[p.sub],p.size].join(' ').toLowerCase().includes(q)))
+ return P.filter(p=>(filt==='all'||p.cat===filt)&&(!sub||p.sub===sub)&&(!brandF||p.brand===brandF)&&(!onlyIn||!oos(p))&&(!q||[p.name_en,p.name_bn,p.brand,CATS[p.cat],SUBS[p.sub],p.size].join(' ').toLowerCase().includes(q)))
  .sort((a,b)=>(oos(a)-oos(b))||(sortBy==='low'?a.price-b.price:sortBy==='high'?b.price-a.price:sortBy==='new'?off(b)-off(a):((b.featured?1:0)-(a.featured?1:0))||((b.pop||0)-(a.pop||0))))}
 function render(){renderCats();const L=list(),vis=L.slice(0,shown);
  $('#rc').textContent=`Showing ${vis.length} of ${L.length} products`;
@@ -679,11 +689,13 @@ function render(){renderCats();const L=list(),vis=L.slice(0,shown);
  const m=$('#more');m.style.display=L.length>shown?'':'none';m.textContent=`Load more (${L.length-shown})`;observe()}
 function renderRail(){const b=P.filter(p=>!oos(p)).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0)||(b.pop||0)-(a.pop||0)).slice(0,14);$('#rail').innerHTML=b.map(card).join('');
  const sh=b.filter(p=>p.image).slice(0,3);$('#show').innerHTML='<i class="ring"></i>'+sh.map(p=>`<div class="sc" data-open="${esc(p.id)}"><div class="im"><img src="${esc(p.image)}" alt=""></div><p>${esc(name(p))}</p><b>${money(p.price)}</b></div>`).join('')}
-function renderBrands(){const c={};P.forEach(p=>{if(p.brand&&!/smart pet|accessor/i.test(p.brand))c[p.brand]=(c[p.brand]||0)+1});const b=Object.keys(c).sort((x,y)=>c[y]-c[x]).slice(0,14);const h=b.map(x=>`<span>${esc(x)}</span>`).join('');$('#brands').innerHTML=h+h}
+function renderBrands(){const c={};P.forEach(p=>{if(p.brand&&!/smart pet|accessor/i.test(p.brand))c[p.brand]=(c[p.brand]||0)+1});const b=Object.keys(c).sort((x,y)=>c[y]-c[x]).slice(0,14);const h=b.map(x=>`<span>${esc(x)}</span>`).join('');$('#brands').innerHTML=h+h;
+ $('#brandf').innerHTML='<option value="">All brands</option>'+Object.keys(c).sort().map(x=>`<option>${esc(x)}</option>`).join('')}
 function renderRev(){if(!R.length){$('#revs').innerHTML=`<div class="rev rv" style="grid-column:1/-1;text-align:center"><div class="stars">★★★★★</div><p style="margin:8px 0 14px;color:var(--muted)">Customer review screenshots are coming soon. See our latest reviews on our Facebook page.</p><a class="btn b-ms js-ms" href="${msLink()}" target="_blank" rel="noopener">Visit Facebook page</a></div>`;return}
  $('#revs').innerHTML=R.map((r,i)=>`<div class="rev rv" style="transition-delay:${(i%3)*.08}s">${r.image?`<img src="${esc(r.image)}" alt="Smart Pet Shop BD customer review" loading="lazy" data-lb>`:''}<div class="stars">${'★'.repeat(r.stars||5)}</div>${(r.text_en||r.text_bn)?`<p style="margin:6px 0;color:#5a4030">${esc(r.text_en||r.text_bn)}</p>`:''}<b>${esc(r.name||'Happy Customer')}</b></div>`).join('')}
-function renderDel(){$('#dl').innerHTML=`<div><span>🚚 Inside Dhaka · ${esc(S.time_inside_en||'1-2 days')}</span><b>${money(S.fee_inside)}</b></div><div><span>📦 Outside Dhaka · ${esc(S.time_outside_en||'2-4 days')}</span><b>${money(S.fee_outside)}</b></div>${S.free_delivery?`<div><span>🎁 Orders over ${money(S.free_delivery)}</span><b>FREE</b></div>`:''}<div><span>💳 Payment</span><b>bKash</b></div>`;
- $('#faqDel').textContent=`Inside Dhaka ${money(S.fee_inside)} (${S.time_inside_en||'1-2 days'}), outside Dhaka ${money(S.fee_outside)} (${S.time_outside_en||'2-4 days'}).`+(S.free_delivery?` Free delivery on orders over ${money(S.free_delivery)}.`:'')}
+function renderDel(){const r=z=>{const c=shipCfg(z);return money(c.h)+(c.k1!=c.h?'–'+money(c.k1):'')};
+ $('#dl').innerHTML=`<div><span>🏙️ Dhaka city · ${esc(shipCfg('city').eta)}</span><b>${r('city')}</b></div><div><span>🏘️ Dhaka sub-area · ${esc(shipCfg('sub').eta)}</span><b>${r('sub')}</b></div><div><span>📦 Outside Dhaka · ${esc(shipCfg('out').eta)}</span><b>${r('out')}</b></div>${S.free_delivery?`<div><span>🎁 Orders over ${money(S.free_delivery)}</span><b>FREE</b></div>`:''}<div><span>💳 Payment</span><b>Cash on delivery / bKash</b></div>`;
+ $('#faqDel').textContent=`Delivery is by Steadfast Courier. Dhaka city ${r('city')} (${shipCfg('city').eta}), Dhaka sub-areas like Savar, Gazipur, Narayanganj ${r('sub')}, outside Dhaka ${r('out')} for up to 1 kg; heavier parcels add ${money(shipCfg('out').x)} per kg. The checkout shows the exact charge for your thana.`+(S.free_delivery?` Free delivery on orders over ${money(S.free_delivery)}.`:'')}
 
 /* ---------- quick view ---------- */
 function openP(id){const p=P.find(x=>x.id===id);if(!p)return;const o=off(p),out=oos(p);
@@ -694,11 +706,12 @@ function openP(id){const p=P.find(x=>x.id===id);if(!p)return;const o=off(p),out=
  <div class="pr"><b>${money(p.price)}</b>${p.old>p.price?`<s>${money(p.old)}</s> <span class="tag off" style="position:static">Save ${o}%</span>`:''}</div>
  <div class="mq" data-cartslot="${esc(p.id)}">${cartBtn(p)}</div>
  <div class="macts">${out?`<a class="btn b-wa full" target="_blank" rel="noopener" href="${waLink('Hello Smart Pet Shop BD, when will this be back in stock?\n• '+name(p)+(p.size?' ('+p.size+')':''))}"><svg class="i"><use href="#i-wa"/></svg>Ask on WhatsApp</a>`:
- `<a class="btn b-wa" target="_blank" rel="noopener" href="${waLink('Hello Smart Pet Shop BD! I want to order:\n• '+name(p)+(p.size?' ('+p.size+')':'')+' × 1 = '+money(p.price)+'\n'+location.origin+'/#p='+p.id)}"><svg class="i"><use href="#i-wa"/></svg>Buy now</a><button class="btn b-dark" data-opencart><svg class="i"><use href="#i-cart"/></svg>View cart</button>`}</div>
- <div class="perks"><span>✓ 100% original</span><span>🚚 Nationwide delivery</span><span>💳 bKash payment</span><span>💬 Help on WhatsApp</span></div>
+ `<button class="btn b-gold" data-buynow="${esc(p.id)}">⚡ এখনই কিনুন</button><a class="btn b-wa" target="_blank" rel="noopener" href="${waLink('Hello Smart Pet Shop BD! I want to order:\n• '+name(p)+(p.size?' ('+p.size+')':'')+' × 1 = '+money(p.price)+'\n'+location.origin+'/#p='+p.id)}"><svg class="i"><use href="#i-wa"/></svg>WhatsApp অর্ডার</a>`}</div>
+ <div class="mrow">${wishBtn(p).replace('class="wish','class="wish wl2')}<button class="mshare" data-share="${esc(p.id)}">↗ শেয়ার</button><button class="mshare" data-opencart>🛒 কার্ট দেখুন</button></div>
+ <div class="perks"><span>✓ 100% original</span><span>🚚 ${zone()?ZN[zone()]+': '+(freeShip()?'ফ্রি':money(shipCharge(zone(),Math.max(pWeight(p),cartWeight()))))+' · '+shipCfg(zone()).eta:'সারা দেশে ডেলিভারি'}</span><span>💵 Cash on delivery</span><span>💬 Help on WhatsApp</span></div>
  ${p.desc_en||p.desc_bn?`<div class="desc">${esc(p.desc_en||p.desc_bn)}</div>`:''}</div>
  ${rel.length?`<div class="rel"><h4>You may also like</h4><div class="rail">${rel.map(card).join('')}</div></div>`:''}`;
- $('#modal').classList.add('open');$('#ov').classList.add('open');document.body.style.overflow='hidden';$('#mbox').scrollTop=0;history.replaceState(null,'','#p='+encodeURIComponent(id));
+ $('#modal').classList.add('open');$('#ov').classList.add('open');document.body.style.overflow='hidden';$('#mbox').scrollTop=0;history.replaceState(null,'','#p='+encodeURIComponent(id));pushRecent(id);renderRecent();
  $('#mph').onclick=e=>{if(innerWidth>760)$('#mph').classList.toggle('zoom')};$$('#mbox .rv').forEach(e=>e.classList.add('in'))}
 
 /* ---------- events ---------- */
@@ -710,6 +723,7 @@ document.addEventListener('click',e=>{const t=e.target;let el;
  if(el=t.closest('[data-area]')){area=el.dataset.area;localStorage.setItem('spsArea',area);drawCart();return}
  if(t.closest('[data-opencart]')){e.preventDefault();closeAll();openCart();$('#toast').classList.remove('on');return}
  if(t.closest('[data-msorder]')){e.preventDefault();const txt=orderText();(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).catch(()=>{}).finally(()=>{const ts=$('#toast');ts.textContent='Order copied – paste it in Messenger';ts.classList.add('on');setTimeout(()=>ts.classList.remove('on'),3500);window.open(msLink(),'_blank','noopener')});return}
+ if(el=t.closest('[data-share]')){const p=P.find(x=>x.id===el.dataset.share),u=location.origin+'/#p='+encodeURIComponent(el.dataset.share);if(navigator.share)navigator.share({title:name(p),text:name(p)+' – '+money(p.price),url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);el.textContent='✓ লিংক কপি হয়েছে'}return}
  if(t.closest('[data-close]')){closeAll();if(t.closest('[data-go-shop]'))$('#shop').scrollIntoView();return}
  if(el=t.closest('[data-open]')){e.preventDefault();openP(el.dataset.open);return}
  if(el=t.closest('[data-go]')){filt=el.dataset.go;sub='';shown=20;render();return}
@@ -725,6 +739,7 @@ $('#hSearch').onclick=()=>{$('#shop').scrollIntoView();setTimeout(()=>$('#q').fo
 $('#more').onclick=()=>{shown+=20;render()};
 $('#sort').onchange=e=>{sortBy=e.target.value;render()};
 $('#instock').onchange=e=>{onlyIn=e.target.checked;shown=20;render()};
+$('#brandf').onchange=e=>{brandF=e.target.value;shown=20;render()};
 let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{shown=20;render()},180)};
 $('#burger').onclick=()=>$('#menu').classList.toggle('open');$$('#menu a').forEach(a=>a.onclick=()=>$('#menu').classList.remove('open'));
 addEventListener('scroll',()=>{$('#top').classList.toggle('scrolled',scrollY>30);$('#totop').classList.toggle('show',scrollY>700)},{passive:true});
@@ -753,13 +768,14 @@ function wire(){$$('.js-wa').forEach(a=>{a.href=waLink(GEN);a.target='_blank';a.
  $('#phoneTxt').textContent=S.phone;$('#waTxt').textContent=S.phone;if(S.address_en)$('#adrTxt').textContent=S.address_en;if(S.hours_en)$('#hrsTxt').textContent=S.hours_en}
 const nc='?v='+Date.now();
 Promise.all([fetch('data/settings.json'+nc).then(r=>r.json()).catch(()=>({})),fetch('data/products.json'+nc).then(r=>r.json()).catch(()=>[]),fetch('data/reviews.json'+nc).then(r=>r.json()).catch(()=>[])])
-.then(([s,p,r])=>{S=Object.assign(S,s);P=Array.isArray(p)?p:[];P.forEach(x=>{if(x.desc_en)x.desc_en=x.desc_en.replace(/just ?pet ?bd/gi,'Smart Pet Shop BD')});R=Array.isArray(r)?r:[];
- $('#pcount').dataset.count=P.length;wire();renderBrands();renderRail();render();renderRev();renderDel();syncCart();observe();
+.then(([s,p,r])=>{S=Object.assign(S,s);P=Array.isArray(p)?p:[];P.forEach(x=>{x.image=imgSrc(x.image);if(x.desc_en)x.desc_en=x.desc_en.replace(/just ?pet ?bd/gi,'Smart Pet Shop BD')});R=Array.isArray(r)?r:[];R.forEach(x=>x.image=imgSrc(x.image));
+ $('#pcount').dataset.count=P.length;wire();renderBrands();renderRail();render();renderRev();renderDel();renderNotice();renderRecent();syncWish();syncCart();observe();
  const ld={"@context":"https://schema.org","@type":"ItemList","itemListElement":P.filter(p=>!oos(p)).slice(0,60).map((p,i)=>({"@type":"ListItem","position":i+1,"item":{"@type":"Product","name":name(p),"brand":p.brand?{"@type":"Brand","name":p.brand}:undefined,"description":p.desc_en||undefined,"image":p.image?(/^https?:/.test(p.image)?p.image:location.origin+'/'+p.image):location.origin+'/assets/logo.png',"offers":{"@type":"Offer","priceCurrency":"BDT","price":p.price,"availability":"https://schema.org/InStock","seller":{"@type":"Organization","name":"Smart Pet Shop BD"}}}}))};
  const sc=document.createElement('script');sc.type='application/ld+json';sc.textContent=JSON.stringify(ld);document.head.appendChild(sc);
- const m=location.hash.match(/^#p=(.+)/);if(m)openP(decodeURIComponent(m[1]));});
+ const m=location.hash.match(/^#p=(.+)/);if(m)openP(decodeURIComponent(m[1]));else if(/^#track/.test(location.hash))openTrack((location.hash.split('=')[1]||'').toUpperCase());});
 observe();
 </script>
-<script src="assets/spsb-live.js?v=1" defer></script>
+<script src="assets/shop.js?v=3"></script>
+<script src="assets/spsb-live.js?v=3" defer></script>
 </body>
 </html>

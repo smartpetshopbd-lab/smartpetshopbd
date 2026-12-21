@@ -31,7 +31,7 @@
       const it = items(); if (!it.length) return;
       const c = cust || {}, f = fee();
       const sig = it.map(x => x.p.id + 'x' + x.q).join('|') + '|' + (c.phone || '');
-      post('/api/order', { via: wa.matches('[data-msorder]') ? 'messenger' : 'whatsapp', items: it.map(x => ({ id: x.p.id, name: x.p.name_en || x.p.name_bn, size: x.p.size || '', price: x.p.price, q: x.q })), fee: f, area: area, name: c.name, phone: c.phone, addr: c.addr, note: c.note, sig: btoa(unescape(encodeURIComponent(sig))).slice(0, 64) });
+      post('/api/order', { via: wa.matches('[data-msorder]') ? 'messenger' : 'whatsapp', items: it.map(x => ({ id: x.p.id, name: x.p.name_en || x.p.name_bn, size: x.p.size || '', price: x.p.price, q: x.q })), fee: f, area: area, dist: c.dist, upz: c.upz, zone: (typeof zone === 'function' ? zone() : null), coupon: c.coupon || '', name: c.name, phone: c.phone, addr: c.addr, note: c.note, sig: btoa(unescape(encodeURIComponent(sig))).slice(0, 64) });
     } catch (er) {}
   }, true);
 
@@ -79,7 +79,7 @@
   /* ---------- homepage offer banners (from admin → Photos & Banners) ---------- */
   fetch('/data/settings.json').then(r => r.json()).then(s => {
     const B = (s.banners || []).filter(b => b.on !== false && (b.big || b.image)); const hero = document.querySelector('section.hero'); if (!B.length || !hero) return;
-    const img = p => !p ? '' : /^https?:/.test(p) ? p : '/' + p.replace(/^\//, '');
+    const img = p => !p ? '' : /^https:\/\//.test(p) && !p.startsWith(location.origin) ? '/api/img?u=' + encodeURIComponent(p) : /^https?:/.test(p) ? p : '/' + p.replace(/^\//, '');
     const el = document.createElement('div'); el.className = 'spb';
     el.innerHTML = `<div class="spb-t">${B.map(b => `<div class="spb-s" style="${b.image ? `background-image:url('${esc(img(b.image))}')` : ''}">${b.small ? `<small>${esc(b.small)}</small>` : ''}<h3>${esc(b.big || '')} ${b.hl ? `<em>${esc(b.hl)}</em>` : ''}</h3>${b.desc ? `<p>${esc(b.desc)}</p>` : ''}${b.btn ? `<a href="${esc(b.link || '#shop')}">${esc(b.btn)}</a>` : ''}</div>`).join('')}</div>${B.length > 1 ? `<div class="spb-d">${B.map((_, i) => `<i data-i="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`;
     hero.insertAdjacentElement('afterend', el);
