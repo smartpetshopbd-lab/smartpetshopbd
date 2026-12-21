@@ -1,0 +1,43 @@
+// Called by the "Robot posters" GitHub workflow (every 30 minutes).
+// GET  -> is a poster due now? If yes, returns the job (product, style, AI copy) and reserves the time slot.
+// POST {jobId, image} -> the workflow rendered the poster in headless Chrome; publish it to the website and Facebook.
+import { json, logActivity } from '../_util.js';
+import { verifyGithub } from '../_oidc.js';
+import { getCfg, getState, saveState, dueSlot, buildJob, publish } from '../_robot.js';
+
+export async function onRequestGet({ request, env }) {
+  if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
+  if (!env.DATA) return json({ ok: false, error: 'no KV' }, 500);
+  const cfg = await getCfg(env), st = await getState(env);
+  if (!cfg.on) return json({ ok: true, due: false, why: 'robot is off' });
+  const slot = dueSlot(cfg, st);
+  if (!slot) return json({ ok: true, due: false, why: 'no slot due' });
+  if (st.claim && st.claim.slot === slot && Date.now() - st.claim.t < 40 * 60e3) return json({ ok: true, due: false, why: 'in progress' });
+  const job = await buildJob(env, request, cfg, st);
+  if (!job) { await saveState(env, st); return json({ ok: true, due: false, why: 'no product in stock' }); }
+  st.claim = { slot, jobId: job.jobId, t: Date.now(), job: { pid: job.p.id, name: job.p.name, price: job.p.price, head: job.head, caption: job.caption, style: job.style } };
+  await saveState(env, st);
+  return json({ ok: true, due: true, slot, job });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
+  let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
+  const cfg = await getCfg(env), st = await getState(env);
+  if (!st.claim || st.claim.jobId !== b.jobId) return json({ ok: false, error: 'unknown job' }, 409);
+  if (b.error) { // e.g. the product photo did not load: move on to another product next time
+    st.last[st.claim.job.pid] = Date.now(); st.claim = null; await saveState(env, st);
+    await logActivity(env, 'রোবট', 'পোস্টার বানাতে সমস্যা: ' + String(b.error).slice(0, 150), 'robot'); return json({ ok: true });
+  }
+  const img = String(b.image || '').replace(/^data:image\/\w+;base64,/, '');
+  if (img.length < 1000 || img.length > 4_000_000) return json({ ok: false, error: 'bad image' }, 400);
+  const j = st.claim.job;
+  const post = await publish(env, new URL(request.url).origin, { b64: img, pid: j.pid, name: j.name, price: j.price, head: j.head, caption: j.caption, style: j.style, by: 'robot', site: cfg.site, fb: cfg.fb });
+  st.done[st.claim.slot] = { t: Date.now(), id: post.id, pid: j.pid };
+  st.last[j.pid] = Date.now();
+  cfg.pin = (cfg.pin || []).filter(x => x !== j.pid);
+  st.claim = null;
+  await saveState(env, st);
+  if (cfg.pin) await env.DATA.put('robot:cfg', JSON.stringify(cfg));
+  return json({ ok: true, post });
+}

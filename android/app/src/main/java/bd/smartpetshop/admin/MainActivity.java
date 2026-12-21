@@ -2,10 +2,15 @@ package bd.smartpetshop.admin;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -39,6 +44,9 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
+    static final String VERSION = "1.2";
+    static final String CHANNEL = "spsb_alerts";
+    int notifId = 1;
 
     WebView web;
     ProgressBar bar;
@@ -64,7 +72,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " SPSAdminApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " SPSAdminApp/" + VERSION);
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
@@ -109,9 +117,32 @@ public class MainActivity extends Activity {
             }
         });
 
+        setupNotifications();
         if (!handleLogin(getIntent())) {
             if (b != null) web.restoreState(b); else web.loadUrl(HOME);
         }
+    }
+
+    /** Phone notifications for new orders, chat messages and app updates (shown while the app is open or in the background). */
+    void setupNotifications() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "অর্ডার ও আপডেট", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("নতুন অর্ডার, মেসেজ আর অ্যাপ আপডেটের খবর");
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9);
+        }
+    }
+
+    void showNotification(String title, String body) {
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        nb.setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(body)
+            .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi);
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(notifId++, nb.build()); } catch (Exception ignored) { }
     }
 
     /** Pages of our site stay in the app; Google sign-in opens in the phone's browser; other links open their own app. */
@@ -242,6 +273,14 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().flush();
             });
         }
+
+        @JavascriptInterface
+        public void notify(String title, String body) {
+            runOnUiThread(() -> showNotification(title == null ? "Smart Pet Shop" : title, body == null ? "" : body));
+        }
+
+        @JavascriptInterface
+        public String version() { return VERSION; }
 
         @JavascriptInterface
         public boolean online() {

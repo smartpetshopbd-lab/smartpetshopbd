@@ -87,4 +87,20 @@
     el.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) to(+d.dataset.i); });
     if (B.length > 1) setInterval(() => to(i + 1), 5000);
   }).catch(() => {});
+
+  /* ---------- robot / AI posters strip ("Today's picks") ---------- */
+  fetch('/api/posts').then(r => r.json()).then(j => {
+    const L = (j.posts || []).slice(0, 10); const best = document.getElementById('best'); if (!L.length || !best) return;
+    const st = document.createElement('style');
+    st.textContent = `.spp{width:min(1200px,92%);margin:26px auto 6px}.spp h2{font-size:clamp(1.3rem,3vw,1.9rem);margin:0 0 4px}.spp p{margin:0 0 12px;opacity:.7;font-size:.92rem}
+    .spp-r{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin}
+    .spp-c{flex:0 0 min(240px,62vw);scroll-snap-align:start;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 18px 36px -22px #4a251299;cursor:pointer;transition:transform .3s;border:0;padding:0;text-align:left;font:inherit;color:inherit}
+    .spp-c:hover{transform:translateY(-4px)}.spp-c img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover;background:#f6efe6}
+    .spp-c span{display:block;padding:9px 12px 12px;font-size:.84rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+    document.head.appendChild(st);
+    const el = document.createElement('section'); el.className = 'spp'; el.setAttribute('aria-label', "Today's picks");
+    el.innerHTML = `<h2>🔥 আজকের স্পেশাল</h2><p>Today's picks · প্রতিদিনের নতুন অফার আর প্রোডাক্ট</p><div class="spp-r">${L.map(x => `<button class="spp-c" data-pp="${esc(x.pid)}"><img loading="lazy" src="${esc(x.img)}" alt="${esc(x.name || x.head)}"><span>${esc(x.name || x.head)}</span></button>`).join('')}</div>`;
+    best.parentNode.insertBefore(el, best);
+    el.addEventListener('click', e => { const c = e.target.closest('[data-pp]'); if (!c || !c.dataset.pp) return; if (typeof window.openP === 'function') window.openP(c.dataset.pp); else location.hash = '#p=' + encodeURIComponent(c.dataset.pp); });
+  }).catch(() => {});
 })();

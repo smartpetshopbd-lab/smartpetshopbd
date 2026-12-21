@@ -98,7 +98,8 @@ const slug = s => String(s || 'img').toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 const SECTIONS = [
   ['মূল', [
     ['dashboard', '◈', 'ড্যাশবোর্ড', 'আজকের সব খবর এক জায়গায়', 'linear-gradient(135deg,#ff3d8b,#f7c64b)'],
-    ['orders', '🛒', 'অর্ডার', 'সাইট, চ্যাট আর ম্যানুয়াল অর্ডার', 'linear-gradient(135deg,#4aa8ff,#8b5cff)'],
+    ['orders', '🛒', 'অর্ডার', 'কল করে কনফার্ম, তারপর ডেলিভারি টিক', 'linear-gradient(135deg,#4aa8ff,#8b5cff)'],
+    ['sales', '💹', 'সেল রিপোর্ট', 'মোট কত টাকা বিক্রি হলো', 'linear-gradient(135deg,#f7c64b,#2ee6c1)'],
     ['chat', '💬', 'লাইভ চ্যাট', 'সাইটের কাস্টমারের সাথে কথা', 'linear-gradient(135deg,#2ee6c1,#4aa8ff)'],
     ['board', '🗂️', 'অর্ডার বোর্ড', 'টেনে এনে স্ট্যাটাস বদলান', 'linear-gradient(135deg,#8b5cff,#ff3d8b)'],
     ['customers', '👥', 'কাস্টমার', 'কে কত কিনেছে', 'linear-gradient(135deg,#ff7a59,#ff3d8b)'],
@@ -118,15 +119,16 @@ const SECTIONS = [
     ['studio', '🎨', 'ডিজাইন ও ভিডিও স্টুডিও', 'পোস্টার মেকার ও এডিটর', 'linear-gradient(135deg,#38bdf8,#6366f1)'],
   ]],
   ['AI ও রোবট', [
-    ['assistant', '🤖', 'AI অ্যাসিস্ট্যান্ট', 'শীঘ্রই সংযুক্ত হবে', 'linear-gradient(135deg,#a3e635,#22c55e)', 1],
-    ['aicredit', '🧠', 'AI ক্রেডিট', 'শীঘ্রই সংযুক্ত হবে', 'linear-gradient(135deg,#d946ef,#ec4899)', 1],
-    ['robot', '🦾', 'রোবট ও ফেসবুক', 'অটো রিপ্লাই ও অটো পোস্ট', 'linear-gradient(135deg,#14b8a6,#10b981)', 1],
+    ['robot', '🦾', 'রোবট', 'প্রতিদিন ৩-৪টা অটো পোস্টার', 'linear-gradient(135deg,#14b8a6,#10b981)'],
+    ['assistant', '🤖', 'AI পোস্টার স্টুডিও', 'প্রোডাক্ট বেছে AI দিয়ে পোস্টার', 'linear-gradient(135deg,#a3e635,#22c55e)'],
+    ['aicredit', '🧠', 'AI ক্রেডিট', 'আজকের ফ্রি ১০,০০০ ক্রেডিট', 'linear-gradient(135deg,#d946ef,#ec4899)'],
   ]],
   ['সিস্টেম', [
     ['health', '💓', 'হেলথ ও স্পিড', 'সাইট ঠিক চলছে কিনা', 'linear-gradient(135deg,#c084fc,#7c3aed)'],
     ['activity', '🕒', 'অ্যাক্টিভিটি', 'কে কখন কী করেছে', 'linear-gradient(135deg,#22c55e,#15803d)'],
     ['team', '🛡️', 'টিম ও রোল', 'কে ঢুকতে পারবে', 'linear-gradient(135deg,#a855f7,#ec4899)'],
     ['notify', '🔔', 'নোটিফিকেশন', 'নতুন অর্ডারের অ্যালার্ট', 'linear-gradient(135deg,#facc15,#f97316)'],
+    ['appupdate', '📲', 'অ্যাপ ও আপডেট', 'নতুন ভার্সন ডাউনলোড', 'linear-gradient(135deg,#38bdf8,#22c55e)'],
     ['applock', '🔒', 'অ্যাপ লক', 'PIN আর ফিঙ্গারপ্রিন্ট', 'linear-gradient(135deg,#64748b,#334155)'],
     ['settings', '⚙️', 'সেটিংস', 'দোকানের তথ্য ও থিম', 'linear-gradient(135deg,#ef4444,#be185d)'],
   ]],
@@ -165,6 +167,25 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h &
 /* ---------------- shared order helpers ---------------- */
 async function loadOrders() { ST.orders = await store.get('orders', []); return ST.orders; }
 async function saveOrders(log) { await store.set('orders', ST.orders, log); }
+// Changes one order on top of the latest list from the server, so a new website order that arrived meanwhile is never lost.
+async function updateOrder(id, fn, log) {
+  const fresh = await store.get('orders', null); if (!Array.isArray(fresh)) throw new Error('অর্ডার লোড হলো না');
+  const o = fresh.find(x => x.id === id); if (!o) throw new Error('অর্ডারটা পাওয়া যায়নি');
+  fn(o); await store.set('orders', fresh, log); ST.orders = fresh; return o;
+}
+function setStatus(o, s) {
+  if (o.status === s) return;
+  o.status = s; o.u = Date.now();
+  if (s === 'confirmed' && !o.confirmedAt) o.confirmedAt = Date.now();
+  if (s === 'delivered') o.deliveredAt = Date.now();
+  (o.log = o.log || []).push({ s, t: Date.now(), by: (ST.user && (ST.user.name || ST.user.email)) || '' });
+}
+async function quickStatus(id, s, btn) {
+  busy(btn, true);
+  try { await updateOrder(id, o => setStatus(o, s), `অর্ডার ${id}: ${STATUS[s]}`); toast(s === 'delivered' ? '📦 ডেলিভারি সম্পন্ন হিসেবে রাখা হলো' : '✅ ' + STATUS[s]); go(ST.cur); }
+  catch (e) { toast('❌ ' + e.message); busy(btn, false); }
+}
+const orderAddr = o => [o.addr, o.upz, o.dist].filter(Boolean).join(', ');
 const isToday = t => dhaka(t) === dhaka();
 function customersFromOrders() {
   const m = {};
@@ -179,10 +200,17 @@ function customersFromOrders() {
 }
 function orderRow(o) {
   return `<div class="li" data-order="${esc(o.id)}" style="cursor:pointer"><div class="ic" style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card2);font-size:1.2rem">${o.via === 'manual' ? '✍️' : o.via === 'messenger' ? '💬' : o.via === 'whatsapp' ? '🟢' : '🌐'}</div>
-    <div class="grow"><b>${esc(o.name || 'নাম নেই')} · ${esc(o.id)}</b><small>${esc(o.items.map(x => pname(x) || x.name).join(', ')).slice(0, 90)}</small><small> · ${ago(o.t)}</small></div>
+    <div class="grow"><b>${esc(o.name || 'নাম নেই')} · ${esc(o.id)}</b><small>${esc(o.items.map(x => x.name || pname(x)).join(', ')).slice(0, 90)}</small><small> · ${ago(o.t)}</small>
+      ${o.phone || o.addr ? `<small class="oaddr">${o.phone ? '📞 ' + esc(o.phone) : ''}${orderAddr(o) ? ' · 📍 ' + esc(orderAddr(o)).slice(0, 110) : ''}</small>` : ''}
+      <div class="oqa">${o.status === 'new' ? `${o.phone ? `<a class="btn sm" href="tel:${esc(o.phone)}" data-qa>📞 কল</a>` : ''}<button class="btn sm teal" data-qs="confirmed" data-qid="${esc(o.id)}">✅ কনফার্ম</button><button class="btn sm" data-qs="rejected" data-qid="${esc(o.id)}">✕</button>`
+        : o.status === 'confirmed' || o.status === 'shipped' ? `<button class="btn sm primary" data-qs="delivered" data-qid="${esc(o.id)}">📦 ডেলিভারি হয়েছে ✔</button>` : ''}</div></div>
     <div style="text-align:right"><div class="price">${money(o.total)}</div><span class="tag t-${o.status}">${STATUS[o.status] || o.status}</span>${o.pay ? `<div><span class="tag" style="margin-top:4px;background:${o.paid ? 'rgba(46,230,193,.15)' : 'rgba(226,19,110,.15)'}">${o.paid ? '✓ পেইড' : o.pay.mode === 'cod' || o.pay.mode === 'later' ? 'COD' : 'bKash যাচাই'}</span></div>` : ''}</div></div>`;
 }
-document.addEventListener('click', e => { const r = e.target.closest('[data-order]'); if (r) openOrder(r.dataset.order); });
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-qs]'); if (q) { e.stopPropagation(); if (q.dataset.qs === 'rejected' && !confirm('অর্ডারটা বাতিল করবেন?')) return; return quickStatus(q.dataset.qid, q.dataset.qs, q); }
+  if (e.target.closest('[data-qa]')) return;
+  const r = e.target.closest('[data-order]'); if (r) openOrder(r.dataset.order);
+});
 
 function invoiceHTML(o) {
   const S = ST.settings;
@@ -202,10 +230,22 @@ function printInvoices(list) {
   setTimeout(() => { print(); }, 100);
 }
 
+// Big step tracker on the order: New -> confirmed by phone -> on the way -> delivered
+function stepper(o) {
+  const steps = [['new', '🆕', 'অর্ডার এসেছে'], ['confirmed', '📞', 'কল করে কনফার্ম'], ['shipped', '🚚', 'পথে আছে'], ['delivered', '📦', 'ডেলিভারি সম্পন্ন']];
+  const idx = o.status === 'rejected' ? -1 : steps.findIndex(x => x[0] === o.status);
+  const act = o.status === 'new' ? `<button class="btn teal" data-step="confirmed">📞 কল করে কনফার্ম হয়েছে ✅</button><button class="btn" data-step="rejected">✕ বাতিল</button>`
+    : o.status === 'confirmed' ? `<button class="btn" data-step="shipped">🚚 পাঠানো হয়েছে</button><button class="btn primary" data-step="delivered">📦 ডেলিভারি সম্পন্ন ✔</button>`
+    : o.status === 'shipped' ? `<button class="btn primary" data-step="delivered">📦 ডেলিভারি সম্পন্ন ✔</button><button class="btn" data-step="rejected">↩️ ফেরত এসেছে</button>` : '';
+  return `<div class="ostep">${steps.map(([k, ic, t], i) => `<div class="${i <= idx ? 'on' : ''} ${i === idx ? 'cur' : ''}"><i>${i < idx || o.status === 'delivered' ? '✓' : ic}</i><small>${t}</small></div>`).join('')}</div>
+    ${o.status === 'rejected' ? '<p class="note" style="margin:8px 0">❌ এই অর্ডারটা বাতিল/ফেরত হিসেবে রাখা আছে</p>' : ''}
+    ${act ? `<div class="row" style="margin:10px 0 4px">${act}</div>` : ''}`;
+}
 function openOrder(id) {
   const o = ST.orders.find(x => x.id === id); if (!o) return;
   modal(`<div class="between"><h3>অর্ডার ${esc(o.id)}</h3><button class="ibtn" data-close>✕</button></div>
   <p class="muted small">${fmtT(o.t)} · ${o.via === 'manual' ? 'ম্যানুয়াল' : o.via === 'whatsapp' ? 'WhatsApp' : o.via === 'messenger' ? 'Messenger' : 'ওয়েবসাইট চেকআউট'} · ${o.zone ? { city: 'ঢাকা সিটি', sub: 'ঢাকা সাব-এরিয়া', out: 'ঢাকার বাইরে' }[o.zone] : o.area === 'out' ? 'ঢাকার বাইরে' : 'ঢাকার ভিতরে'}${o.dist ? ' · 📍 ' + esc([o.upz, o.dist].filter(Boolean).join(', ')) : ''}${o.weight ? ' · ⚖️ ' + o.weight + ' kg' : ''}${o.coupon ? ' · 🎟️ ' + esc(o.coupon) + ' (−' + money(o.discount) + ')' : ''}</p>
+  ${stepper(o)}
   ${o.pay && o.pay.mode !== 'cod' ? `<div class="note ${o.paid ? 'info' : ''}" style="margin:10px 0;${o.paid ? '' : 'border-color:#e2136e55;background:rgba(226,19,110,.08)'}"><b>💳 bKash:</b> ${o.pay.mode === 'cod' || o.pay.mode === 'later' ? 'ক্যাশ অন ডেলিভারি (পণ্য হাতে পেয়ে টাকা দেবে)' : `${o.pay.mode === 'fee' ? 'শুধু ডেলিভারি চার্জ' : 'পুরো টাকা'} · <b>${money(o.pay.amount)}</b> · প্রেরক ${esc(o.pay.sender || '')} · TrxID <b style="letter-spacing:.05em">${esc(o.pay.trx || '')}</b>${o.pay.trxDup ? ' · ⚠️ এই TrxID আগেও একটা অর্ডারে এসেছে!' : ''}`}
    <div class="setrow" style="margin-top:6px"><div class="grow"><b>পেমেন্ট পেয়েছি (bKash অ্যাপে মিলিয়ে দেখে চালু করুন)</b><small>চালু করলে ইনভয়েস আর Steadfast COD থেকে এই টাকা বাদ যাবে</small></div>${sw('oPaid', !!o.paid)}</div>
    <div class="fields"><div><label>কত টাকা পেয়েছেন</label><input id="oPaidAmt" type="number" value="${o.paid || o.pay.amount || 0}"></div></div></div>` : ''}
@@ -219,6 +259,7 @@ function openOrder(id) {
   </div>
   <div class="card" style="margin:14px 0;padding:12px"><div class="list">${o.items.map(x => `<div class="li"><div class="grow"><b>${esc(x.name)}</b><small>${esc(x.size || '')} · ${money(x.price)} × ${x.q}</small></div><b>${money(x.price * x.q)}</b></div>`).join('')}
    <div class="li"><div class="grow"><b>মোট</b></div><b class="price" id="oTot">${money(o.total)}</b></div></div></div>
+  ${(o.log || []).length ? `<div class="otl">${o.log.map(l => `<div><i class="tag t-${l.s}">${STATUS[l.s] || l.s}</i><small>${fmtT(l.t)}${l.by ? ' · ' + esc(l.by) : ''}</small></div>`).join('')}</div>` : ''}
   ${o.courier ? `<p class="note info">🚚 Steadfast: ${esc(o.courier.cid || '')} · ট্র্যাকিং ${esc(o.courier.tracking || '')} · ${esc(o.courier.status || '')}</p>` : ''}
   <div class="row">
    <button class="btn primary" id="oSave">💾 সেভ</button>
@@ -229,14 +270,17 @@ function openOrder(id) {
   </div>`, el => {
     $('#oSave', el).onclick = async e => {
       busy(e.target, true);
-      const old = o.status;
-      Object.assign(o, { name: $('#oName').value.trim(), phone: $('#oPhone').value.trim(), addr: $('#oAddr').value.trim(), status: $('#oStatus').value, fee: Number($('#oFee').value) || 0, note: $('#oNote').value });
-      o.total = o.subtotal - (o.discount || 0) + o.fee; if (old !== o.status) o.u = Date.now();
-      if ($('#oPaid')) o.paid = $('#oPaid').checked ? (Number($('#oPaidAmt').value) || 0) : 0;
-      try { await saveOrders(`অর্ডার ${o.id} আপডেট${old !== o.status ? ': ' + STATUS[o.status] : ''}`); toast('✅ অর্ডার সেভ হয়েছে'); closeModal(); go(ST.cur); } catch (er) { toast('❌ ' + er.message); busy(e.target, false); }
+      const old = o.status, ns = $('#oStatus').value;
+      const v = { name: $('#oName').value.trim(), phone: $('#oPhone').value.trim(), addr: $('#oAddr').value.trim(), fee: Number($('#oFee').value) || 0, note: $('#oNote').value };
+      const paid = $('#oPaid') ? ($('#oPaid').checked ? (Number($('#oPaidAmt').value) || 0) : 0) : null;
+      try {
+        await updateOrder(o.id, x => { Object.assign(x, v); x.total = x.subtotal - (x.discount || 0) + x.fee; setStatus(x, ns); if (paid !== null) x.paid = paid; }, `অর্ডার ${o.id} আপডেট${old !== ns ? ': ' + STATUS[ns] : ''}`);
+        toast('✅ অর্ডার সেভ হয়েছে'); closeModal(); go(ST.cur);
+      } catch (er) { toast('❌ ' + er.message); busy(e.target, false); }
     };
     $('#oPrint', el).onclick = () => printInvoices([o]);
-    $('#oDel', el).onclick = async () => { if (!confirm('অর্ডারটা মুছে ফেলবেন?')) return; ST.orders = ST.orders.filter(x => x !== o); await saveOrders('অর্ডার মুছা হলো ' + o.id); closeModal(); go(ST.cur); };
+    $$('[data-step]', el).forEach(b => b.onclick = async () => { if (b.dataset.step === 'rejected' && !confirm('অর্ডারটা বাতিল করবেন?')) return; await quickStatus(o.id, b.dataset.step, b); closeModal(); });
+    $('#oDel', el).onclick = async () => { if (!confirm('অর্ডারটা মুছে ফেলবেন?')) return; const fresh = await store.get('orders', null); if (!Array.isArray(fresh)) return toast('❌ লোড হলো না'); ST.orders = fresh.filter(x => x.id !== o.id); await saveOrders('অর্ডার মুছা হলো ' + o.id); closeModal(); go(ST.cur); };
     const sf = $('#oSF', el); if (sf) sf.onclick = () => sendSteadfast(o, sf);
   });
 }
@@ -323,14 +367,18 @@ VIEWS.dashboard = async () => {
   </div>
   <div class="grid g3">
    <div class="card"><h3>📦 স্টক সতর্কতা</h3><div class="between"><span>মোট প্রোডাক্ট</span><b>${ST.products.length}</b></div><div class="between"><span>স্টক কম</span><b style="color:var(--gold)">${low}</b></div><div class="between"><span>স্টক নেই</span><b style="color:var(--red)">${out}</b></div><button class="btn sm" style="margin-top:12px" data-go="products">ঠিক করুন →</button></div>
-   <div class="card"><h3>🦾 রোবট ও ফেসবুক</h3><p class="muted small">Messenger অটো রিপ্লাই আর অটো পোস্ট পরে সংযুক্ত হবে।</p><button class="btn sm" style="margin-top:12px" data-go="robot">দেখুন →</button></div>
+   <div class="card"><h3>🦾 রোবট ও AI</h3><p class="muted small" id="dRobot">প্রতিদিন ৩-৪টা প্রিমিয়াম পোস্টার নিজে বানিয়ে ওয়েবসাইট আর ফেসবুকে পোস্ট করে।</p><div class="row" style="margin-top:12px"><button class="btn sm" data-go="robot">🦾 রোবট</button><button class="btn sm" data-go="assistant">🤖 AI পোস্টার</button></div></div>
    <div class="card"><h3>📲 অ্যাপ হিসেবে রাখুন</h3><p class="muted small">ফোনে Chrome মেনু (⋮) → "Add to Home screen / Install app" চাপলে এটা অ্যাপের মতো চলবে। APK-ও আছে।</p><button class="btn sm" style="margin-top:12px" id="dInstall">ইনস্টল করুন</button></div>
   </div>
   <div class="card"><h3>✨ সব সেকশন</h3>${tilesHTML()}</div>`;
 };
 MOUNT.dashboard = v => { $('#dNew', v).onclick = newOrderModal; $('#dInstall', v).onclick = installApp; };
 
-VIEWS.orders = async () => { await loadOrders(); return `<div class="row" style="margin-bottom:12px"><input id="oq" placeholder="🔎 নাম, ফোন বা অর্ডার নম্বর…" style="flex:1;min-width:200px"><button class="btn primary" id="oNew">＋ নতুন অর্ডার</button><button class="btn" id="oPrintAll">🧾 কনফার্মগুলোর ইনভয়েস</button></div>
+VIEWS.orders = async () => { await loadOrders();
+  const sum = f => ST.orders.filter(f).reduce((a, o) => a + (o.total || 0), 0), cnt = s => ST.orders.filter(o => o.status === s).length;
+  return `<div class="grid g4" style="margin-bottom:14px">${stat('🆕', cnt('new'), 'কল করে কনফার্ম বাকি', '#4aa8ff')}${stat('🚚', cnt('confirmed') + cnt('shipped'), 'ডেলিভারির অপেক্ষায়', '#8b5cff')}${stat('📦', cnt('delivered'), 'ডেলিভারি সম্পন্ন', '#2ee6c1')}${stat('💰', sum(o => o.status === 'delivered'), 'মোট সেল (ডেলিভারি হওয়া)', '#f7c64b', '৳')}</div>
+  <div class="note info" style="margin-bottom:12px">ওয়েবসাইটে কেউ অর্ডার করলে এখানে নাম, ফোন আর ঠিকানাসহ চলে আসে। 📞 কল করে কথা বলে <b>✅ কনফার্ম</b> চাপুন, পণ্য পৌঁছালে <b>📦 ডেলিভারি হয়েছে</b> চাপুন। পুরো হিসাব <a data-go="sales" href="#" style="text-decoration:underline">💹 সেল রিপোর্টে</a>।</div>
+  <div class="row" style="margin-bottom:12px"><input id="oq" placeholder="🔎 নাম, ফোন বা অর্ডার নম্বর…" style="flex:1;min-width:200px"><button class="btn primary" id="oNew">＋ নতুন অর্ডার</button><button class="btn" id="oPrintAll">🧾 কনফার্মগুলোর ইনভয়েস</button></div>
   <div class="chips" id="ochips">${[['all', 'সব'], ...Object.entries(STATUS)].map(([k, v]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-f="${k}">${v} <b>${k === 'all' ? ST.orders.length : ST.orders.filter(o => o.status === k).length}</b></button>`).join('')}</div>
   <div class="card"><div class="list" id="olist"></div></div>`; };
 MOUNT.orders = v => {
@@ -349,7 +397,7 @@ MOUNT.board = v => {
   $$('.kcol', v).forEach(col => {
     col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
     col.addEventListener('dragleave', () => col.classList.remove('over'));
-    col.addEventListener('drop', async e => { e.preventDefault(); col.classList.remove('over'); const o = ST.orders.find(x => x.id === drag); if (!o || o.status === col.dataset.col) return; o.status = col.dataset.col; try { await saveOrders(`অর্ডার ${o.id}: ${STATUS[o.status]}`); toast('✅ ' + STATUS[o.status]); go('board'); } catch (er) { toast('❌ ' + er.message); } });
+    col.addEventListener('drop', async e => { e.preventDefault(); col.classList.remove('over'); const o = ST.orders.find(x => x.id === drag); if (!o || o.status === col.dataset.col) return; try { await updateOrder(o.id, x => setStatus(x, col.dataset.col), `অর্ডার ${o.id}: ${STATUS[col.dataset.col]}`); toast('✅ ' + STATUS[col.dataset.col]); go('board'); } catch (er) { toast('❌ ' + er.message); } });
   });
   v.addEventListener('click', e => { const c = e.target.closest('[data-kid]'); if (c) openOrder(c.dataset.kid); });
 };
@@ -644,15 +692,6 @@ MOUNT.fbposts = v => {
 VIEWS.studio = arg => window.Studio ? window.Studio.view(arg) : '<div class="card">লোড হচ্ছে…</div>';
 MOUNT.studio = (v, arg) => window.Studio && window.Studio.mount(v, arg);
 
-/* ---- AI / robot placeholders ---- */
-const PH = (ico, title, text, steps) => `<div class="ph"><span class="bot">${ico}</span><h2>${title}</h2><p class="muted" style="max-width:560px;margin:0 auto">${text}</p><span class="pill" style="margin-top:14px;color:var(--gold)">🚧 সেকশন রেডি · পরে সংযুক্ত হবে</span>
-  <div class="robo-steps">${steps.map(([i, t, d]) => `<div><b>${i} ${t}</b><p class="muted small" style="margin-top:4px">${d}</p></div>`).join('')}</div></div>`;
-VIEWS.assistant = () => PH('🤖', 'AI অ্যাসিস্ট্যান্ট', 'দোকানের নিজস্ব AI সহকারী, যে কাস্টমারের প্রশ্নের উত্তর দেবে, অর্ডার নেবে আর পোস্টার ডিজাইনে সাহায্য করবে। এই জায়গাটা তৈরি করে রাখা হলো, পরে আলাদাভাবে AI যুক্ত করা হবে।', [['💬', 'কাস্টমার চ্যাট', 'সাইট চ্যাট আর Messenger-এ নিজে উত্তর'], ['🛒', 'অর্ডার নেওয়া', 'নাম, ফোন, ঠিকানা নিয়ে অর্ডার বোর্ডে পাঠাবে'], ['🧠', 'দোকানের জ্ঞান', 'প্রোডাক্ট, দাম, ডেলিভারি সব জানবে'], ['🧪', 'টেস্ট চ্যাট', 'লাইভে যাওয়ার আগে এখানে পরীক্ষা']]) +
-  `<div class="card" style="margin-top:18px;opacity:.6"><h3>🧪 টেস্ট চ্যাট (শীঘ্রই)</h3><div class="row"><input disabled placeholder="যেমন: বিড়ালকে দিনে কতবার খাওয়াব?" style="flex:1"><button class="btn" disabled>পাঠান</button></div></div>`;
-VIEWS.aicredit = () => `<div class="grid g3">${stat('⚡', 0, 'আজকের AI ব্যবহার', '#d946ef')}${stat('🎨', 0, 'AI দিয়ে বানানো ডিজাইন', '#8b5cff')}${stat('💳', 0, 'বাকি ক্রেডিট', '#f7c64b')}</div>` + PH('🧠', 'AI ক্রেডিট', 'কোন AI কতটা ব্যবহার হলো, ফ্রি লিমিট কত বাকি, সব এখানে দেখাবে। AI সংযুক্ত হলে মিটারগুলো চালু হবে।', [['☁️', 'Cloudflare AI', 'প্রথম পছন্দ, দৈনিক ফ্রি লিমিট'], ['✨', 'ব্যাকআপ AI', 'প্রথমটা শেষ হলে এটা চলবে'], ['🛟', 'AI ছাড়া মোড', 'সব AI বন্ধ হলেও টেমপ্লেট দিয়ে কাজ চলবে']]);
-VIEWS.robot = () => PH('🦾', 'রোবট ও ফেসবুক পেজ', 'Messenger-এ অটো উত্তর, কমেন্টে অটো রিপ্লাই আর নির্দিষ্ট সময়ে অটো পোস্ট। পেজ সংযুক্ত করার কাজ পরে আলাদাভাবে হবে।', [['💬', 'মেসেজ অটো রিপ্লাই', 'বন্ধ · সংযুক্ত হলে চালু করা যাবে'], ['🗨️', 'কমেন্ট অটো রিপ্লাই', 'বন্ধ · কমেন্টে দাম জানাবে আর ইনবক্সে পাঠাবে'], ['📅', 'অটো পোস্ট', 'বন্ধ · প্রতিদিন প্রোডাক্ট পোস্ট'], ['📊', 'রোবটের অ্যাক্টিভিটি', 'কী উত্তর দিল সব লগ থাকবে']]) +
-  `<div class="card" style="margin-top:18px"><h3>🔗 এখনকার লিংক</h3><div class="row"><a class="btn vio" target="_blank" href="${esc(ST.settings.facebook || 'https://facebook.com')}">📘 ফেসবুক পেজ</a><a class="btn" target="_blank" href="https://business.facebook.com/latest/inbox">💬 Meta Inbox</a><a class="btn" target="_blank" href="https://business.facebook.com/latest/content_calendar">📅 পোস্ট শিডিউল</a><button class="btn" data-go="fbposts">📣 পোস্ট বানান</button></div></div>`;
-
 /* ---- health ---- */
 VIEWS.health = async () => { const h = ST.health = await api('health').catch(e => ({ checks: [], error: e.message }));
   const okAll = (h.checks || []).every(c => c.status === 200), avg = Math.round((h.checks || []).reduce((a, c) => a + c.ms, 0) / Math.max(1, (h.checks || []).length));
@@ -704,7 +743,8 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function notifyMe(title, body) {
   const n = JSON.parse(localStorage.getItem(NKEY) || '{"orders":true,"chats":true,"sound":true}');
   (ST.nlog = ST.nlog || []).unshift({ t: Date.now(), title: title + ' · ' + body }); toast(title + ' · ' + body, 4000); if (n.sound) beep();
-  if ('Notification' in window && Notification.permission === 'granted') {
+  if (window.AndroidApp && AndroidApp.notify) { try { AndroidApp.notify(title, body); } catch (e) {} }
+  else if ('Notification' in window && Notification.permission === 'granted') {
     navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, icon: '../assets/icon-192.png', badge: '../assets/icon-192.png', tag: 'spsb' })).catch(() => new Notification(title, { body })) : new Notification(title, { body });
   }
 }
@@ -726,6 +766,7 @@ async function poll() {
     setB('orders', newO); setB('chat', unread);
     $('#bellN').textContent = newO + unread; $('#bellN').classList.toggle('hidden', !(newO + unread));
     $('#livePill').classList.remove('off');
+    if (window.Ops) window.Ops.checkUpdate();
   } catch (e) { $('#livePill').classList.add('off'); }
 }
 
