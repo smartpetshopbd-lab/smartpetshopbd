@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
     // auto posting is off: still keep two ready drafts in the studio so the owner always has something to review and post
     const st = await getState(env), h = (new Date().getUTCHours() + 6) % 24;
     const ready = (await listPosts(env, 20)).filter(p => p.status === 'draft').length;
-    if (h < 7 || ready >= 2 || (st.prep || 0) >= 3 || Date.now() - (st.prepT || 0) < 100 * 60e3) return json({ ok: true, due: false, why: 'auto posting is off' });
+    if (h < 6 || ready >= 2 || (st.prep || 0) >= 3 || Date.now() - (st.prepT || 0) < 100 * 60e3) return json({ ok: true, due: false, why: 'auto posting is off' });
     st.prep = (st.prep || 0) + 1; st.prepT = Date.now(); await saveState(env, st); prep = true;
   }
   if (!draft && !prep) {
