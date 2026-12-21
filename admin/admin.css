@@ -451,3 +451,10 @@ html[lang=en] .ibtn.lang .l-en,html[lang=bn] .ibtn.lang .l-bn{background:var(--g
   .studio .stedit{grid-template-columns:minmax(0,1fr)}
   #stLayers{display:grid;grid-template-columns:1fr 1fr;gap:6px}#stLayers .layer{margin:0}#stLayers #stAddT{grid-column:1/-1}
 }
+/* v4: light mode for phones and the Android app: no heavy blur or long animations, so pages appear at once */
+.lite .card,.lite .glass,.lite .dock,.lite .sheet,.lite .modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lite .card{background:var(--card2)}
+.lite .aurora i{animation:none;filter:blur(60px)}
+.lite .page,.lite .page>*{animation:none!important}
+.lite .stat::after,.lite .phero::after{filter:none;opacity:.12}
+.page>*{animation-duration:.3s}.page>*:nth-child(n){animation-delay:0s}
