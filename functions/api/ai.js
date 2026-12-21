@@ -2,9 +2,10 @@
 // POST {action:'copy', pid, note}  -> Bangla headline, sub-line, button text and Facebook caption
 // POST {action:'bg', pid, prompt}  -> AI background picture (data URL)
 // POST {action:'cut', pid, png}   -> keeps the product cut-out PNG made in the browser (for the robot and next time)
+// POST {action:'design', pid, colors, size, note} -> AI designer: art direction + a photographic scene (data URL)
 // GET -> today's usage (?cuts=1 also returns the saved cut-outs: pid -> { img, src })
 import { json, getAdmin, denied } from './_util.js';
-import { aiCopy, aiBackground, getUse, siteData, getCuts, saveCut, PUBLIC, AI_DAILY } from './_robot.js';
+import { aiCopy, aiBackground, getUse, siteData, getCuts, saveCut, PUBLIC, AI_DAILY, designVariants } from './_robot.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
@@ -28,6 +29,13 @@ export async function onRequestPost({ request, env }) {
     if (!p) return json({ ok: false, error: 'product not found' }, 404);
     const c = await saveCut(env, p.id, p.image, String(b.png || '').replace(/^data:image\/png;base64,/, ''));
     return c ? json({ ok: true, cut: c }) : json({ ok: false, error: 'bad image' }, 400);
+  }
+  if (b.action === 'design') {
+    if (!p) return json({ ok: false, error: 'product not found' }, 404);
+    const colors = (Array.isArray(b.colors) ? b.colors : []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 4);
+    const size = ['post', 'portrait', 'story'].includes(b.size) ? b.size : 'portrait';
+    try { const [v] = await designVariants(env, p, colors, { n: 1, size, note: b.note, dataUrl: true }); return json({ ok: true, ...v }); }
+    catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
   }
   if (b.action === 'bg') {
     if (!env.AI) return json({ ok: false, error: 'AI এখনো চালু হয়নি' }, 400);

@@ -3,7 +3,7 @@
 // POST {jobId, image} -> the workflow rendered the poster in headless Chrome; publish it to the website and Facebook.
 import { json, logActivity } from '../_util.js';
 import { verifyGithub } from '../_oidc.js';
-import { getCfg, getState, saveState, dueSlot, buildJob, publish, saveCut, siteData } from '../_robot.js';
+import { getCfg, getState, saveState, dueSlot, buildJob, publish, saveCut, siteData, designVariants, judgeDrafts } from '../_robot.js';
 
 export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
@@ -25,6 +25,14 @@ export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
   const cfg = await getCfg(env), st = await getState(env);
   if (!st.claim || st.claim.jobId !== b.jobId) return json({ ok: false, error: 'unknown job' }, 409);
+  if (b.action === 'design') { // AI art direction + 2 photographic scenes for the AI designer style
+    const prods = await siteData(env, request, 'products.json'); const p = (prods || []).find(x => x.id === st.claim.job.pid);
+    if (!p) return json({ ok: false, error: 'product gone' }, 404);
+    const colors = (Array.isArray(b.colors) ? b.colors : []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 4);
+    const variants = await designVariants(env, p, colors, { n: 2, size: cfg.size });
+    return json({ ok: true, variants });
+  }
+  if (b.action === 'judge') { const r = await judgeDrafts(env, b.previews); return json({ ok: true, ...r }); }
   if (b.error) { // e.g. the product photo did not load: move on to another product next time
     st.last[st.claim.job.pid] = Date.now(); st.claim = null; await saveState(env, st);
     await logActivity(env, 'রোবট', 'পোস্টার বানাতে সমস্যা: ' + String(b.error).slice(0, 150), 'robot'); return json({ ok: true });
@@ -35,7 +43,8 @@ export async function onRequestPost({ request, env }) {
   if (b.cut && j.pid) { // the robot made a fresh AI cut-out: keep it for next time
     try { const prods = await siteData(env, request, 'products.json'); const p = (prods || []).find(x => x.id === j.pid); if (p) await saveCut(env, p.id, p.image, String(b.cut).replace(/^data:image\/png;base64,/, ''), b.cutBy === 'server' ? 'server' : 'browser'); } catch (e) {}
   }
-  const post = await publish(env, new URL(request.url).origin, { b64: img, pid: j.pid, name: j.name, price: j.price, head: j.head, caption: j.caption, style: j.style, by: 'robot', site: cfg.site, fb: cfg.fb });
+  const post = await publish(env, new URL(request.url).origin, { b64: img, pid: j.pid, name: j.name, price: j.price, head: j.head, caption: j.caption, style: b.style || j.style, by: 'robot', site: cfg.site, fb: cfg.fb });
+  if (b.why) await logActivity(env, 'রোবট', 'AI ডিজাইনার সেরা ড্রাফট বেছেছে: ' + String(b.why).slice(0, 160), 'robot');
   st.done[st.claim.slot] = { t: Date.now(), id: post.id, pid: j.pid };
   st.last[j.pid] = Date.now();
   cfg.pin = (cfg.pin || []).filter(x => x !== j.pid);

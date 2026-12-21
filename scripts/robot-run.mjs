@@ -18,7 +18,7 @@ const plan = await call('GET');
 console.log('plan:', JSON.stringify({ due: plan.due, why: plan.why, slot: plan.slot, product: plan.job && plan.job.p.name, style: plan.job && plan.job.style }));
 if (!plan.due) process.exit(0);
 
-let image, cut, cutBy, error;
+let image, cut, cutBy, error, style, why;
 // No saved cut-out yet: make a clean one here with rembg (BiRefNet) before drawing, instead of the in-browser model.
 if (!plan.job.p.cut) {
   try {
@@ -35,11 +35,30 @@ try {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(SITE + '/assets/poster-render.html?v=4', { waitUntil: 'networkidle' });
-  image = await page.evaluate(job => window.renderJob(job), plan.job);
+  await page.goto(SITE + '/assets/poster-render.html?v=5', { waitUntil: 'networkidle' });
+  if (plan.job.design) { // AI designer: art director + 2 AI scenes -> 2 drafts -> a vision model picks the better one
+    try {
+      const colors = await page.evaluate(job => window.colorsOf(job), plan.job);
+      const d = await call('POST', { action: 'design', jobId: plan.job.jobId, colors });
+      const drafts = [];
+      for (const v of d.variants || []) {
+        try {
+          const img = await page.evaluate(job => window.renderJob(job), { ...plan.job, style: 'designer', ad: v.ad, bg: v.bg || '' });
+          drafts.push({ img, prev: await page.evaluate(() => window.preview()), ad: v.ad });
+        } catch (e) { console.error('draft failed', e.message); }
+      }
+      console.log('drafts:', drafts.length, JSON.stringify((d.variants || []).map(v => ({ layout: v.ad.layout, mood: v.ad.mood, bg: !!v.bg, scene: v.ad.scene }))));
+      if (drafts.length) {
+        let best = 0;
+        if (drafts.length > 1) { try { const j = await call('POST', { action: 'judge', jobId: plan.job.jobId, previews: drafts.map(x => x.prev) }); best = Math.min(drafts.length - 1, Math.max(0, j.best | 0)); why = j.why; console.log('judge:', JSON.stringify(j)); } catch (e) { console.error('judge failed', e.message); } }
+        image = drafts[best].img; style = 'designer';
+      }
+    } catch (e) { console.error('AI designer failed, drawing the normal poster', e.message); }
+  }
+  if (!image) image = await page.evaluate(job => window.renderJob({ ...job, style: job.style === 'designer' ? 'designer' : job.style }), plan.job);
   if (!cut) cut = await page.evaluate(() => window.lastCut);
   await browser.close();
 } catch (e) { error = String(e.message || e); console.error(e); }
-const res = await call('POST', { jobId: plan.job.jobId, image, cut, cutBy, error });
+const res = await call('POST', { jobId: plan.job.jobId, image, cut, cutBy, error, style, why });
 console.log('published:', JSON.stringify(res.post || res));
 if (error) process.exit(1);

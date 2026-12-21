@@ -43,6 +43,8 @@ async function saveSite(which, note, images = []) {
 }
 
 /* ---------------- ui helpers ---------------- */
+const haptic = (ms = 10) => { if (localStorage.getItem('spsb_haptic') === '0') return; try { if (window.AndroidApp && AndroidApp.vibrate) AndroidApp.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+document.addEventListener('click', e => { if (e.target.closest('.btn,.dock button,.tile,.seg,.chip,[data-go]')) haptic(6); }, true);
 let tt;
 function toast(m, ms = 2600) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 function modal(html, onMount) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); onMount && onMount($('#modalBody')); }
@@ -68,16 +70,16 @@ function lineChart(series, labels, h = 180) {
   for (let i = 0; i <= 3; i++) { const yy = pad + i * (h - pad * 2) / 3; g += `<line x1="${pad}" x2="${w - pad}" y1="${yy}" y2="${yy}" stroke="currentColor" opacity=".08"/>`; }
   const paths = series.map((s, k) => {
     const pts = s.vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-    return `<defs><linearGradient id="lg${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".35"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs>
+    return `<defs><linearGradient id="lg${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${s.color}" stop-opacity=".35"/><stop offset="1" style="stop-color:${s.color}" stop-opacity="0"/></linearGradient></defs>
       <polygon points="${x(0)},${h - pad} ${pts} ${x(s.vals.length - 1)},${h - pad}" fill="url(#lg${k})"/>
-      <polyline class="ln" points="${pts}" stroke="${s.color}"/>` + s.vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}"><title>${labels[i]}: ${v}</title></circle>`).join('');
+      <polyline class="ln" points="${pts}" style="stroke:${s.color}"/>` + s.vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" style="fill:${s.color}"><title>${labels[i]}: ${v}</title></circle>`).join('');
   }).join('');
   const lb = labels.map((l, i) => (labels.length <= 14 || i % Math.ceil(labels.length / 10) === 0) ? `<text x="${x(i)}" y="${h - 4}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".5">${l}</text>` : '').join('');
   return `<div class="chart"><svg viewBox="0 0 ${w} ${h}">${g}${paths}${lb}</svg></div><div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>`;
 }
 function donut(parts, center, sub) {
   const tot = parts.reduce((a, p) => a + p.v, 0) || 1; let off = 0;
-  const arcs = parts.map(p => { const len = p.v / tot * 100; const s = `<circle r="15.9" cx="20" cy="20" fill="none" stroke="${p.c}" stroke-width="5" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-off}" pathLength="100"/>`; off += len; return s; }).join('');
+  const arcs = parts.map(p => { const len = p.v / tot * 100; const s = `<circle r="15.9" cx="20" cy="20" fill="none" style="stroke:${p.c}" stroke-width="5" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-off}" pathLength="100"/>`; off += len; return s; }).join('');
   return `<div class="donut"><div class="gauge" style="width:150px;height:150px"><svg viewBox="0 0 40 40" width="150" height="150"><circle r="15.9" cx="20" cy="20" fill="none" stroke="currentColor" opacity=".08" stroke-width="5"/>${arcs}</svg><b style="font-size:1.5rem;flex-direction:column">${center}<small style="font-size:.7rem;color:var(--mut);font-family:inherit">${sub}</small></b></div>
     <div style="flex:1;min-width:180px">${parts.map(p => `<div class="between" style="padding:5px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.c};margin-right:8px"></i>${p.l}</span><b>${p.v}</b></div>`).join('')}</div></div>`;
 }
@@ -131,6 +133,7 @@ const SECTIONS = [
     ['notify', '🔔', 'নোটিফিকেশন', 'নতুন অর্ডারের অ্যালার্ট', 'linear-gradient(135deg,#facc15,#f97316)'],
     ['appupdate', '📲', 'অ্যাপ ও আপডেট', 'নতুন ভার্সন ডাউনলোড', 'linear-gradient(135deg,#38bdf8,#22c55e)'],
     ['applock', '🔒', 'অ্যাপ লক', 'PIN আর ফিঙ্গারপ্রিন্ট', 'linear-gradient(135deg,#64748b,#334155)'],
+    ['themes', '🎨', 'থিম স্টুডিও', 'অ্যাপের রং, স্টাইল ও ফন্ট বদলান', 'linear-gradient(135deg,#f472b6,#22d3ee)'],
     ['settings', '⚙️', 'সেটিংস', 'দোকানের তথ্য ও থিম', 'linear-gradient(135deg,#ef4444,#be185d)'],
   ]],
 ];
@@ -360,18 +363,18 @@ VIEWS.dashboard = async () => {
    <p>আজ ${td.length}টা অর্ডার এসেছে, কনফার্ম করার বাকি ${cnt('new')}টা। সাইটে আজ ${t.visitors || 0} জন ভিজিটর।</p>
    <div class="qa"><button class="btn primary" id="dNew">＋ নতুন অর্ডার</button><button class="btn" data-go="orders">🛒 অর্ডার দেখুন</button><button class="btn" data-go="studio">🎨 পোস্টার বানান</button><button class="btn" data-go="products">📦 দাম/স্টক</button></div></div>
   <div class="grid g4">
-   ${stat('🛍️', td.length, 'আজকের অর্ডার', '#4aa8ff')}
-   ${stat('💰', td.reduce((a, o) => a + (o.status === 'rejected' ? 0 : o.total), 0), 'আজকের বিক্রি', '#f7c64b', '৳')}
-   ${stat('⏳', cnt('new'), 'কনফার্ম বাকি', '#ff3d8b')}
-   ${stat('💬', unread, 'নতুন মেসেজ', '#2ee6c1')}
-   ${stat('👀', t.visitors || 0, 'আজকের ভিজিটর', '#8b5cff', '', delta(t.visitors || 0, y.visitors || 0))}
-   ${stat('📄', t.views || 0, 'পেজ ভিউ', '#4aa8ff', '', delta(t.views || 0, y.views || 0))}
-   ${stat('🛒', t.carts || 0, 'কার্টে যোগ', '#f7c64b', '', delta(t.carts || 0, y.carts || 0))}
-   ${stat('📲', t.orderClicks || 0, 'অর্ডার ক্লিক', '#ff3d8b', '', delta(t.orderClicks || 0, y.orderClicks || 0))}
+   ${stat('🛍️', td.length, 'আজকের অর্ডার', 'var(--blue)')}
+   ${stat('💰', td.reduce((a, o) => a + (o.status === 'rejected' ? 0 : o.total), 0), 'আজকের বিক্রি', 'var(--gold)', '৳')}
+   ${stat('⏳', cnt('new'), 'কনফার্ম বাকি', 'var(--pink)')}
+   ${stat('💬', unread, 'নতুন মেসেজ', 'var(--teal)')}
+   ${stat('👀', t.visitors || 0, 'আজকের ভিজিটর', 'var(--vio)', '', delta(t.visitors || 0, y.visitors || 0))}
+   ${stat('📄', t.views || 0, 'পেজ ভিউ', 'var(--blue)', '', delta(t.views || 0, y.views || 0))}
+   ${stat('🛒', t.carts || 0, 'কার্টে যোগ', 'var(--gold)', '', delta(t.carts || 0, y.carts || 0))}
+   ${stat('📲', t.orderClicks || 0, 'অর্ডার ক্লিক', 'var(--pink)', '', delta(t.orderClicks || 0, y.orderClicks || 0))}
   </div>
   <div class="grid g2">
-   <div class="card"><h3>📈 গত ১৪ দিনের ভিজিট <span class="r">ভিজিটর ও পেজ ভিউ</span></h3>${lineChart([{ name: 'পেজ ভিউ', color: '#f7c64b', vals: d.map(x => x.views || 0) }, { name: 'ভিজিটর', color: '#ff3d8b', vals: d.map(x => x.visitors || 0) }], d.map(x => x.day.slice(8) + '/' + x.day.slice(5, 7)))}</div>
-   <div class="card"><h3>🍩 অর্ডারের অবস্থা</h3>${donut([{ l: '🆕 নতুন', v: cnt('new'), c: '#4aa8ff' }, { l: '✅ কনফার্ম', v: cnt('confirmed'), c: '#f7c64b' }, { l: '🚚 পথে', v: cnt('shipped'), c: '#8b5cff' }, { l: '📦 ডেলিভারি', v: del.length, c: '#2ee6c1' }, { l: '❌ বাতিল', v: cnt('rejected'), c: '#ff5a6e' }], ST.orders.length ? Math.round(del.length / Math.max(1, ST.orders.length - cnt('new')) * 100) + '%' : '0', 'ডেলিভারি সফল')}</div>
+   <div class="card"><h3>📈 গত ১৪ দিনের ভিজিট <span class="r">ভিজিটর ও পেজ ভিউ</span></h3>${lineChart([{ name: 'পেজ ভিউ', color: 'var(--gold)', vals: d.map(x => x.views || 0) }, { name: 'ভিজিটর', color: 'var(--pink)', vals: d.map(x => x.visitors || 0) }], d.map(x => x.day.slice(8) + '/' + x.day.slice(5, 7)))}</div>
+   <div class="card"><h3>🍩 অর্ডারের অবস্থা</h3>${donut([{ l: '🆕 নতুন', v: cnt('new'), c: 'var(--blue)' }, { l: '✅ কনফার্ম', v: cnt('confirmed'), c: 'var(--gold)' }, { l: '🚚 পথে', v: cnt('shipped'), c: 'var(--vio)' }, { l: '📦 ডেলিভারি', v: del.length, c: 'var(--teal)' }, { l: '❌ বাতিল', v: cnt('rejected'), c: '#ff5a6e' }], ST.orders.length ? Math.round(del.length / Math.max(1, ST.orders.length - cnt('new')) * 100) + '%' : '0', 'ডেলিভারি সফল')}</div>
   </div>
   <div class="grid g2">
    <div class="card"><h3>🧾 সাম্প্রতিক অর্ডার <a class="r" data-go="orders" href="#">সব দেখুন →</a></h3><div class="list">${ST.orders.slice(0, 5).map(orderRow).join('') || empty('🛒', 'এখনো কোনো অর্ডার নেই')}</div></div>
@@ -388,7 +391,7 @@ MOUNT.dashboard = v => { $('#dNew', v).onclick = newOrderModal; $('#dInstall', v
 
 VIEWS.orders = async () => { await loadOrders();
   const sum = f => ST.orders.filter(f).reduce((a, o) => a + (o.total || 0), 0), cnt = s => ST.orders.filter(o => o.status === s).length;
-  return `<div class="grid g4" style="margin-bottom:14px">${stat('🆕', cnt('new'), 'কল করে কনফার্ম বাকি', '#4aa8ff')}${stat('🚚', cnt('confirmed') + cnt('shipped'), 'ডেলিভারির অপেক্ষায়', '#8b5cff')}${stat('📦', cnt('delivered'), 'ডেলিভারি সম্পন্ন', '#2ee6c1')}${stat('💰', sum(o => o.status === 'delivered'), 'মোট সেল (ডেলিভারি হওয়া)', '#f7c64b', '৳')}</div>
+  return `<div class="grid g4" style="margin-bottom:14px">${stat('🆕', cnt('new'), 'কল করে কনফার্ম বাকি', 'var(--blue)')}${stat('🚚', cnt('confirmed') + cnt('shipped'), 'ডেলিভারির অপেক্ষায়', 'var(--vio)')}${stat('📦', cnt('delivered'), 'ডেলিভারি সম্পন্ন', 'var(--teal)')}${stat('💰', sum(o => o.status === 'delivered'), 'মোট সেল (ডেলিভারি হওয়া)', 'var(--gold)', '৳')}</div>
   <div class="note info" style="margin-bottom:12px">ওয়েবসাইটে কেউ অর্ডার করলে এখানে নাম, ফোন আর ঠিকানাসহ চলে আসে। 📞 কল করে কথা বলে <b>✅ কনফার্ম</b> চাপুন, পণ্য পৌঁছালে <b>📦 ডেলিভারি হয়েছে</b> চাপুন। পুরো হিসাব <a data-go="sales" href="#" style="text-decoration:underline">💹 সেল রিপোর্টে</a>।</div>
   <div class="row" style="margin-bottom:12px"><input id="oq" placeholder="🔎 নাম, ফোন বা অর্ডার নম্বর…" style="flex:1;min-width:200px"><button class="btn primary" id="oNew">＋ নতুন অর্ডার</button><button class="btn" id="oPrintAll">🧾 কনফার্মগুলোর ইনভয়েস</button></div>
   <div class="chips" id="ochips">${[['all', 'সব'], ...Object.entries(STATUS)].map(([k, v]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-f="${k}">${v} <b>${k === 'all' ? ST.orders.length : ST.orders.filter(o => o.status === k).length}</b></button>`).join('')}</div>
@@ -415,7 +418,7 @@ MOUNT.board = v => {
 };
 
 VIEWS.customers = async () => { await loadOrders(); const cs = customersFromOrders(); ST._cs = cs;
-  return `<div class="grid g3">${stat('👥', cs.length, 'মোট কাস্টমার', '#ff3d8b')}${stat('🔁', cs.filter(c => c.orders > 1).length, 'বারবার কেনেন', '#2ee6c1')}${stat('💎', cs[0] ? cs[0].spent : 0, 'সেরা কাস্টমারের কেনা', '#f7c64b', '৳')}</div>
+  return `<div class="grid g3">${stat('👥', cs.length, 'মোট কাস্টমার', 'var(--pink)')}${stat('🔁', cs.filter(c => c.orders > 1).length, 'বারবার কেনেন', 'var(--teal)')}${stat('💎', cs[0] ? cs[0].spent : 0, 'সেরা কাস্টমারের কেনা', 'var(--gold)', '৳')}</div>
   <input id="cq" placeholder="🔎 নাম বা ফোন…" style="margin-bottom:12px"><div class="card scrollx"><table class="tbl"><thead><tr><th>কাস্টমার</th><th>ফোন</th><th>অর্ডার</th><th>মোট কেনা</th><th>শেষ অর্ডার</th><th></th></tr></thead><tbody id="ctb"></tbody></table></div>`; };
 MOUNT.customers = () => { const draw = () => { const q = $('#cq').value.toLowerCase(); $('#ctb').innerHTML = ST._cs.filter(c => !q || (c.name + c.phone).toLowerCase().includes(q)).slice(0, 300).map(c => `<tr><td><b>${esc(c.name || '—')}</b><br><small class="muted">${esc((c.addr || '').slice(0, 50))}</small></td><td>${esc(c.phone || '')}</td><td>${c.orders}</td><td class="price">${money(c.spent)}</td><td>${ago(c.last)}</td><td>${c.phone ? `<a class="btn sm" target="_blank" href="https://wa.me/${waNum(c.phone)}">🟢</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="6">${empty('👥', 'অর্ডার এলে কাস্টমার তালিকা নিজে তৈরি হবে')}</td></tr>`; }; draw(); $('#cq').oninput = draw; };
 
@@ -452,7 +455,7 @@ VIEWS.profit = async () => {
   const profit = rev - cogs - exp;
   const months = [...new Set([dhaka().slice(0, 7), ...ST.orders.map(o => dhaka(o.t).slice(0, 7)), ...ST.expenses.map(x => (x.date || '').slice(0, 7))])].filter(Boolean).sort().reverse();
   return `<div class="row" style="margin-bottom:14px"><label style="margin:0">মাস</label><select id="pm" style="width:auto">${months.map(m => `<option ${m === mon ? 'selected' : ''}>${m}</option>`).join('')}</select><span class="sp"></span><button class="btn primary" id="addExp">＋ খরচ যোগ</button></div>
-  <div class="grid g4">${stat('💵', rev, 'বিক্রি (ডেলিভারি হওয়া)', '#2ee6c1', '৳')}${stat('📦', cogs, 'প্রোডাক্টের কেনা দাম', '#4aa8ff', '৳')}${stat('🧾', exp, 'অন্যান্য খরচ', '#ff5a6e', '৳')}${stat(profit >= 0 ? '📈' : '📉', Math.abs(profit), profit >= 0 ? 'আনুমানিক লাভ' : 'ক্ষতি', profit >= 0 ? '#f7c64b' : '#ff5a6e', '৳')}</div>
+  <div class="grid g4">${stat('💵', rev, 'বিক্রি (ডেলিভারি হওয়া)', 'var(--teal)', '৳')}${stat('📦', cogs, 'প্রোডাক্টের কেনা দাম', 'var(--blue)', '৳')}${stat('🧾', exp, 'অন্যান্য খরচ', '#ff5a6e', '৳')}${stat(profit >= 0 ? '📈' : '📉', Math.abs(profit), profit >= 0 ? 'আনুমানিক লাভ' : 'ক্ষতি', profit >= 0 ? 'var(--gold)' : '#ff5a6e', '৳')}</div>
   ${unknown ? `<div class="note">⚠️ ${money(unknown)} টাকার বিক্রির প্রোডাক্টে "কেনা দাম" দেওয়া নেই, তাই লাভ পুরো ঠিক নয়। প্রোডাক্ট এডিট করে "কেনা দাম" বসান।</div>` : ''}
   <div class="grid g2"><div class="card"><h3>🚚 ডেলিভারি চার্জ আদায়</h3><div class="num" style="font-size:1.6rem">${money(fees)}</div><p class="muted small">${del.length}টা অর্ডার ডেলিভারি হয়েছে এই মাসে</p></div>
   <div class="card"><h3>🧾 এই মাসের খরচ</h3><div class="list">${exps.map(x => `<div class="li"><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.date)} · ${esc(x.cat || '')}</small></div><b>${money(x.amount)}</b><button class="ibtn" data-dexp="${esc(x.id)}">✕</button></div>`).join('') || empty('🧾', 'কোনো খরচ লেখা নেই')}</div></div></div>`;
@@ -469,7 +472,7 @@ VIEWS.steadfast = async () => {
   await loadOrders(); const h = ST.health || (ST.health = await api('health').catch(() => ({})));
   const sent = ST.orders.filter(o => o.courier), ready = ST.orders.filter(o => !o.courier && o.status === 'confirmed');
   return `${h.steadfast ? '<div class="note info">✅ Steadfast সংযুক্ত আছে।</div>' : `<div class="note">⚠️ <b>Steadfast এখনো সংযুক্ত নয়।</b> Steadfast প্যানেল → API সেকশন থেকে API Key আর Secret Key নিয়ে Cloudflare Pages → smartpetshopbd → Settings → Variables and secrets-এ <code>STEADFAST_API_KEY</code> আর <code>STEADFAST_SECRET_KEY</code> নামে বসাতে হবে। চাইলে আমি (Claude) ধাপে ধাপে করে দেব।</div>`}
-  <div class="grid g3">${stat('📦', ready.length, 'পাঠানোর জন্য রেডি', '#f7c64b')}${stat('🚚', sent.filter(o => o.status === 'shipped').length, 'পথে আছে', '#8b5cff')}${stat('✅', sent.filter(o => o.status === 'delivered').length, 'ডেলিভারি হয়েছে', '#2ee6c1')}</div>
+  <div class="grid g3">${stat('📦', ready.length, 'পাঠানোর জন্য রেডি', 'var(--gold)')}${stat('🚚', sent.filter(o => o.status === 'shipped').length, 'পথে আছে', 'var(--vio)')}${stat('✅', sent.filter(o => o.status === 'delivered').length, 'ডেলিভারি হয়েছে', 'var(--teal)')}</div>
   <div class="row" style="margin-bottom:14px"><button class="btn teal" id="sfBal">💳 ব্যালেন্স দেখুন</button><button class="btn" id="sfSync">🔄 সব স্ট্যাটাস আপডেট</button><a class="btn" href="https://steadfast.com.bd/login" target="_blank">Steadfast প্যানেল ↗</a></div>
   <div class="grid g2"><div class="card"><h3>📦 পাঠানোর জন্য রেডি (কনফার্ম)</h3><div class="list">${ready.map(o => `<div class="li"><div class="grow"><b>${esc(o.name || o.id)}</b><small>${esc(o.id)} · ${money(o.total)} · ${esc((o.addr || '').slice(0, 40))}</small></div><button class="btn sm teal" data-sf="${esc(o.id)}">পাঠান</button></div>`).join('') || empty('📭', 'কনফার্ম করা অর্ডার নেই')}</div></div>
   <div class="card"><h3>🚚 পাঠানো পার্সেল</h3><div class="list">${sent.map(o => `<div class="li"><div class="grow"><b>${esc(o.name || o.id)}</b><small>CID ${esc(o.courier.cid || '-')} · ${esc(o.courier.tracking || '')}</small></div><span class="tag">${esc(o.courier.status || '')}</span>${o.courier.tracking ? `<a class="btn sm" target="_blank" href="https://steadfast.com.bd/t/${esc(o.courier.tracking)}">ট্র্যাক</a>` : ''}</div>`).join('') || empty('🚚', 'এখনো কিছু পাঠানো হয়নি')}</div></div></div>`;
@@ -611,8 +614,8 @@ VIEWS.report = async () => {
   const live = st.live, on = live && Date.now() - live.t < 5 * 60e3;
   return `<div class="card" style="background:linear-gradient(120deg,rgba(46,230,193,.15),rgba(74,168,255,.12))"><div class="between"><h3>🟢 লাইভ — এখন</h3><span class="pill ${on ? 'live' : 'off'}"><i></i>${on ? 'কেউ সাইটে আছেন' : 'এই মুহূর্তে কেউ নেই'}</span></div>${live ? `<p class="muted">শেষ ভিজিট ${ago(live.t)} · পেজ <b>${esc(live.page)}</b> · এসেছেন <b>${esc(live.src)}</b> থেকে</p>` : '<p class="muted">সাইটে কেউ এলেই এখানে দেখাবে।</p>'}</div>
   <div class="chips">${[[1, 'আজ'], [7, '৭ দিন'], [30, '৩০ দিন'], [90, '৯০ দিন']].map(([n, l]) => `<button class="chip ${n === days ? 'on' : ''}" data-go="report" data-arg="${n}">${l}</button>`).join('')}<a class="chip" href="https://dash.cloudflare.com/" target="_blank">Cloudflare Analytics ↗</a></div>
-  <div class="grid g4">${stat('👤', V, 'ভিজিটর', '#ff3d8b')}${stat('📄', sum('views'), 'পেজ ভিউ', '#f7c64b')}${stat('👀', sum('productViews'), 'প্রোডাক্ট দেখা', '#8b5cff')}${stat('🛒', sum('carts'), 'কার্টে যোগ', '#2ee6c1')}${stat('📲', sum('orderClicks'), 'অর্ডার ক্লিক', '#4aa8ff')}${stat('⏱️', V ? Math.round(sum('time') / V) : 0, 'গড় সময় (সেকেন্ড)', '#ff7a59')}${stat('🎯', V ? Math.round(sum('orderClicks') / V * 1000) / 10 : 0, 'অর্ডার রেট % ×', '#a3e635')}${stat('📅', days, 'দিনের রিপোর্ট', '#64748b')}</div>
-  <div class="card"><h3>📈 দিনভিত্তিক</h3>${lineChart([{ name: 'ভিজিটর', color: '#ff3d8b', vals: d.map(x => x.visitors || 0) }, { name: 'কার্ট', color: '#2ee6c1', vals: d.map(x => x.carts || 0) }, { name: 'অর্ডার ক্লিক', color: '#f7c64b', vals: d.map(x => x.orderClicks || 0) }], d.map(x => x.day.slice(8) + '/' + x.day.slice(5, 7)))}</div>
+  <div class="grid g4">${stat('👤', V, 'ভিজিটর', 'var(--pink)')}${stat('📄', sum('views'), 'পেজ ভিউ', 'var(--gold)')}${stat('👀', sum('productViews'), 'প্রোডাক্ট দেখা', 'var(--vio)')}${stat('🛒', sum('carts'), 'কার্টে যোগ', 'var(--teal)')}${stat('📲', sum('orderClicks'), 'অর্ডার ক্লিক', 'var(--blue)')}${stat('⏱️', V ? Math.round(sum('time') / V) : 0, 'গড় সময় (সেকেন্ড)', '#ff7a59')}${stat('🎯', V ? Math.round(sum('orderClicks') / V * 1000) / 10 : 0, 'অর্ডার রেট % ×', '#a3e635')}${stat('📅', days, 'দিনের রিপোর্ট', '#64748b')}</div>
+  <div class="card"><h3>📈 দিনভিত্তিক</h3>${lineChart([{ name: 'ভিজিটর', color: 'var(--pink)', vals: d.map(x => x.visitors || 0) }, { name: 'কার্ট', color: 'var(--teal)', vals: d.map(x => x.carts || 0) }, { name: 'অর্ডার ক্লিক', color: 'var(--gold)', vals: d.map(x => x.orderClicks || 0) }], d.map(x => x.day.slice(8) + '/' + x.day.slice(5, 7)))}</div>
   <div class="grid g3"><div class="card"><h3>🌍 কোথা থেকে এসেছে</h3>${bars(src, k => ({ direct: 'সরাসরি', facebook: 'Facebook', google: 'Google', messenger: 'Messenger', instagram: 'Instagram' })[k] || k)}</div><div class="card"><h3>📱 ডিভাইস</h3>${bars(dev, k => k === 'mobile' ? '📱 মোবাইল' : '💻 কম্পিউটার')}</div><div class="card"><h3>🔥 সবচেয়ে বেশি দেখা প্রোডাক্ট</h3>${bars(top, k => pname(ST.products.find(p => p.id === k)) || k)}</div></div>`;
 };
 
@@ -631,9 +634,9 @@ function seoScore(p) {
 VIEWS.seo = () => {
   const sc = ST.products.map(p => ({ p, ...seoScore(p) })), avg = Math.round(sc.reduce((a, x) => a + x.s, 0) / Math.max(1, sc.length));
   const good = sc.filter(x => x.s >= 80).length, ok = sc.filter(x => x.s >= 50 && x.s < 80).length, weak = sc.length - good - ok;
-  const col = avg >= 80 ? '#2ee6c1' : avg >= 50 ? '#f7c64b' : '#ff5a6e';
+  const col = avg >= 80 ? 'var(--teal)' : avg >= 50 ? 'var(--gold)' : '#ff5a6e';
   ST._seo = sc.sort((a, b) => a.s - b.s);
-  return `<div class="grid g2"><div class="card" style="text-align:center"><div class="gauge"><svg viewBox="0 0 40 40" width="170" height="170"><circle r="15.9" cx="20" cy="20" fill="none" stroke="currentColor" opacity=".08" stroke-width="4"/><circle r="15.9" cx="20" cy="20" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="${avg} 100"/></svg><b data-count="${avg}">0</b></div><h3 style="justify-content:center;margin-top:8px">সামগ্রিক SEO স্কোর</h3><p class="muted small">সবুজ = ভালো, হলুদ = আরও ভালো হতে পারে, লাল = ঠিক করুন</p>
+  return `<div class="grid g2"><div class="card" style="text-align:center"><div class="gauge"><svg viewBox="0 0 40 40" width="170" height="170"><circle r="15.9" cx="20" cy="20" fill="none" stroke="currentColor" opacity=".08" stroke-width="4"/><circle r="15.9" cx="20" cy="20" fill="none" style="stroke:${col}" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="${avg} 100"/></svg><b data-count="${avg}">0</b></div><h3 style="justify-content:center;margin-top:8px">সামগ্রিক SEO স্কোর</h3><p class="muted small">সবুজ = ভালো, হলুদ = আরও ভালো হতে পারে, লাল = ঠিক করুন</p>
    <div class="row" style="justify-content:center;margin-top:10px"><span class="tag t-delivered">✓ ${good} ভালো</span><span class="tag t-confirmed">• ${ok} মোটামুটি</span><span class="tag t-rejected">! ${weak} দুর্বল</span></div></div>
    <div class="card"><h3>🧭 Google টুলস</h3><div class="list">
     <a class="li" target="_blank" href="https://search.google.com/search-console?resource_id=${encodeURIComponent(SITE)}"><span>🔎</span><div class="grow"><b>Google Search Console</b><small>কোন সার্চে সাইট দেখাচ্ছে, কত ক্লিক</small></div>↗</a>
@@ -673,9 +676,9 @@ MOUNT.banners = v => {
 
 /* ---- facebook posts ---- */
 const CAPS = [
-  p => `🐾 ${pname(p)}${p.size ? ' (' + p.size + ')' : ''}\n\n💖 আপনার আদরের বিড়ালের জন্য সেরা পছন্দ!\n💰 দাম মাত্র ${money(p.price)}${p.old > p.price ? ` (আগে ${money(p.old)})` : ''}\n✅ ১০০% অরিজিনাল\n🚚 সারা বাংলাদেশে হোম ডেলিভারি\n\n📩 অর্ডার করতে ইনবক্স করুন বা ওয়েবসাইট থেকে অর্ডার করুন 👇\n${SITE}#p=${p.id}\n📞 ${ST.settings.phone || ''}\n\n#SmartPetShopBD #CatFood #CatLoversBD #Mirpur #Dhaka`,
-  p => `🔥 অফার অ্যালার্ট! 🔥\n\n${pname(p)}\n${p.old > p.price ? `❌ আগের দাম ${money(p.old)}\n✅ এখন মাত্র ${money(p.price)} 🎉` : `✅ দাম ${money(p.price)}`}\n\nস্টক সীমিত, তাই দেরি না করে আজই অর্ডার করুন! 🏃‍♀️\n🛒 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #Offer #PetShopBD #CatFoodBD`,
-  p => `😺 বিড়াল খুশি তো আপনিও খুশি!\n\n${p.brand ? p.brand + '-এর ' : ''}${pname(p)} এখন Smart Pet Shop BD-তে।\n${(p.desc_bn || p.desc_en || '').split('\n')[0].slice(0, 140)}\n\n💵 ${money(p.price)} | 🚚 ঢাকায় ১-২ দিনে ডেলিভারি\n👉 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #CatCare #PetLoversBangladesh`,
+  p => `🐾 ${pname(p)}${p.size ? ' (' + p.size + ')' : ''}\n\n💖 আপনার আদরের বিড়ালের জন্য সেরা পছন্দ!\n💬 দাম ও অফার জানতে ইনবক্স করুন\n✅ ১০০% অরিজিনাল\n🚚 সারা বাংলাদেশে হোম ডেলিভারি · ক্যাশ অন ডেলিভারি\n\n📩 অর্ডার করতে ইনবক্স করুন বা ওয়েবসাইট থেকে অর্ডার করুন 👇\n${SITE}#p=${p.id}\n📞 ${ST.settings.phone || ''}\n\n#SmartPetShopBD #CatFood #CatLoversBD #PetShopDhaka`,
+  p => `🔥 অফার অ্যালার্ট! 🔥\n\n${pname(p)}\n${p.old > p.price ? `🎉 এখন ${Math.round((1 - p.price / p.old) * 100)}% ছাড় চলছে!` : '✨ এখন স্টকে আছে'}\n💬 দাম জানতে ইনবক্স করুন\n\nস্টক সীমিত, তাই দেরি না করে আজই অর্ডার করুন! 🏃‍♀️\n🛒 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #Offer #PetShopBD #CatFoodBD`,
+  p => `😺 বিড়াল খুশি তো আপনিও খুশি!\n\n${p.brand ? p.brand + '-এর ' : ''}${pname(p)} এখন Smart Pet Shop BD-তে।\n${(p.desc_bn || p.desc_en || '').split('\n')[0].slice(0, 140)}\n\n💬 দাম জানতে ইনবক্স করুন | 🚚 ঢাকায় ১-২ দিনে ডেলিভারি\n👉 ${SITE}#p=${p.id}\n\n#SmartPetShopBD #CatCare #PetLoversBangladesh`,
 ];
 VIEWS.fbposts = async () => { ST.posts = await store.get('posts', []);
   return `<div class="grid g2"><div class="card"><h3>✨ প্রোডাক্ট থেকে পোস্ট বানান</h3><label>প্রোডাক্ট</label><input id="fpQ" placeholder="🔎 খুঁজুন…" list="fpList"><datalist id="fpList">${ST.products.map(p => `<option value="${esc(pname(p))}">`).join('')}</datalist>
@@ -706,10 +709,11 @@ MOUNT.studio = (v, arg) => window.Studio && window.Studio.mount(v, arg);
 
 /* ---- health ---- */
 VIEWS.health = async () => { const h = ST.health = await api('health').catch(e => ({ checks: [], error: e.message }));
+  const rb = await api('robot').catch(() => null);
   const okAll = (h.checks || []).every(c => c.status === 200), avg = Math.round((h.checks || []).reduce((a, c) => a + c.ms, 0) / Math.max(1, (h.checks || []).length));
-  return `<div class="grid g4">${stat(okAll ? '💚' : '💔', (h.checks || []).filter(c => c.status === 200).length, 'পেজ ঠিক আছে / ' + (h.checks || []).length, okAll ? '#2ee6c1' : '#ff5a6e')}${stat('⚡', avg, 'গড় লোড সময় (ms)', '#f7c64b')}${stat('📦', ST.products.length, 'প্রোডাক্ট', '#8b5cff')}${stat('🖼️', ST.products.filter(p => !p.image).length, 'ছবি ছাড়া প্রোডাক্ট', '#ff5a6e')}</div>
+  return `<div class="grid g4">${stat(okAll ? '💚' : '💔', (h.checks || []).filter(c => c.status === 200).length, 'পেজ ঠিক আছে / ' + (h.checks || []).length, okAll ? 'var(--teal)' : '#ff5a6e')}${stat('⚡', avg, 'গড় লোড সময় (ms)', 'var(--gold)')}${stat('📦', ST.products.length, 'প্রোডাক্ট', 'var(--vio)')}${stat('🖼️', ST.products.filter(p => !p.image).length, 'ছবি ছাড়া প্রোডাক্ট', '#ff5a6e')}</div>
   <div class="grid g2"><div class="card"><h3>🩺 সাইট চেক <button class="btn sm r" data-go="health">🔄 আবার চেক</button></h3><table class="tbl"><tr><th>পেজ</th><th>অবস্থা</th><th>সময়</th><th>সাইজ</th></tr>${(h.checks || []).map(c => `<tr><td>${esc(c.p)}</td><td>${c.status === 200 ? '<span class="tag t-delivered">ঠিক আছে</span>' : `<span class="tag t-rejected">${c.status}</span>`}</td><td>${c.ms} ms</td><td>${c.kb ?? '-'} KB</td></tr>`).join('')}</table></div>
-  <div class="card"><h3>🔌 সংযোগ</h3>${[['💾 ডেটা সেভ (KV)', h.kv], ['🔐 Google লগইন', h.google], ['🚚 Steadfast কুরিয়ার', h.steadfast], ['🤖 AI', false], ['🦾 ফেসবুক রোবট', false]].map(([l, on]) => `<div class="setrow"><div class="grow">${l}</div><span class="tag ${on ? 't-delivered' : 't-rejected'}">${on ? 'চালু' : 'সংযুক্ত নয়'}</span></div>`).join('')}
+  <div class="card"><h3>🔌 সংযোগ</h3>${[['💾 ডেটা সেভ (KV)', h.kv], ['🔐 Google লগইন', h.google], ['🚚 Steadfast কুরিয়ার', h.steadfast], ['🤖 AI (Cloudflare Workers AI)', !!(rb && rb.ai && rb.ai.on)], ['📘 ফেসবুক পেজ', !!(rb && rb.fb && rb.fb.connected)], ['🦾 রোবট অটো পোস্ট', !!(rb && rb.cfg && rb.cfg.on)]].map(([l, on]) => `<div class="setrow"><div class="grow">${l}</div><span class="tag ${on ? 't-delivered' : 't-rejected'}">${on ? 'চালু' : /রোবট/.test(l) ? 'বন্ধ' : 'সংযুক্ত নয়'}</span></div>`).join('')}
   <a class="btn wide" style="margin-top:12px" target="_blank" href="https://pagespeed.web.dev/analysis?url=${encodeURIComponent(SITE)}">⚡ পুরো স্পিড টেস্ট (Google)</a></div></div>`; };
 
 /* ---- activity ---- */
@@ -819,7 +823,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 VIEWS.settings = () => { const S = ST.settings; const F = [['phone', 'ফোন নম্বর'], ['whatsapp', 'WhatsApp নম্বর (8801… ফরম্যাটে)'], ['messenger', 'Messenger ইউজারনেম (m.me/ এর পরের অংশ)'], ['facebook', 'ফেসবুক পেজের লিংক'], ['email', 'ইমেইল'], ['address_bn', 'ঠিকানা (বাংলা)'], ['address_en', 'ঠিকানা (English)'], ['hours_bn', 'খোলার সময় (বাংলা)'], ['hours_en', 'খোলার সময় (English)'], ['free_delivery', 'কত টাকার উপরে ফ্রি ডেলিভারি (০ = বন্ধ)', 1]];
   return `<div class="card"><h3>🏪 দোকানের তথ্য <span class="r">সাইটে সব জায়গায় এটাই দেখাবে</span></h3><div class="fields">${F.map(([k, l, n]) => `<div><label>${l}</label><input data-sk="${k}" ${n ? 'type="number"' : ''} value="${esc(S[k] ?? '')}"></div>`).join('')}</div><button class="btn primary" id="sSave" style="margin-top:14px">💾 সেভ করুন</button></div>
   ${shopSetCard(S)}
-  <div class="card"><h3>🎨 থিম ও লুক</h3><div class="setrow"><div class="grow"><b>ডার্ক মোড</b><small>রাতে চোখে আরাম</small></div>${sw('sDark', document.documentElement.dataset.theme !== 'light')}</div>
+  <div class="card"><h3>🎨 থিম ও লুক</h3><div class="setrow"><div class="grow"><b>থিম স্টুডিও</b><small>১৬টা রঙের থিম, কার্ড স্টাইল, ব্যাকগ্রাউন্ড, ফন্ট ও লেখার সাইজ</small></div><button class="btn sm primary" data-go="themes">🎨 খুলুন</button></div><div class="setrow"><div class="grow"><b>ডার্ক মোড</b><small>রাতে চোখে আরাম</small></div>${sw('sDark', document.documentElement.dataset.theme !== 'light')}</div>
   <div class="setrow"><div class="grow"><b>অ্যানিমেশন কম</b><small>পুরনো ফোনে দ্রুত চলবে</small></div>${sw('sCalm', localStorage.getItem('spsb_calm') === '1')}</div>
   <div class="setrow"><div class="grow"><b>অ্যাপ ইনস্টল</b><small>হোম স্ক্রিনে আইকন হিসেবে রাখুন</small></div><button class="btn sm" id="sInst">ইনস্টল</button></div>
   <div class="setrow"><div class="grow"><b>লগআউট</b><small>${esc(ST.user.email)}</small></div><button class="btn sm danger" id="sOut">লগআউট</button></div></div>`; };
@@ -866,8 +870,52 @@ MOUNT.settings = () => {
   $('#sCalm').onchange = e => { localStorage.setItem('spsb_calm', e.target.checked ? '1' : '0'); toast('পরের বার খুললে কাজ করবে'); };
   $('#sInst').onclick = installApp; $('#sOut').onclick = logout;
 };
-function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('spsb_theme', t); $('meta[name=theme-color]').content = t === 'light' ? '#fff6f2' : '#0c0716'; }
-$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+function setTheme(t) { if ((document.documentElement.dataset.theme === 'light') !== (t === 'light')) SPSBTheme.toggle(); }
+$('#themeBtn').onclick = () => { SPSBTheme.toggle(); haptic(8); if (ST.cur === 'themes') syncThemes(); };
+
+/* ---- theme studio ---- */
+function syncThemes() { // mark the chosen options without redrawing the page (keeps the scroll position)
+  const L = SPSBTheme.read();
+  $$('#view [data-th]').forEach(b => b.classList.toggle('on', b.dataset.th === L.theme));
+  $$('#view [data-seg]').forEach(g => $$('[data-v]', g).forEach(b => b.classList.toggle('on', String(L[g.dataset.seg]) === b.dataset.v)));
+  const a = $('#thAuto'); if (a) a.checked = !!L.auto; const d = $('#thDense'); if (d) d.checked = !!L.dense;
+}
+function themeCard(k, t, on) {
+  const [bg, bg2, solid, tx] = t.s, [a1, a2, a3, a4] = t.a;
+  return `<button class="thc ${on ? 'on' : ''}" data-th="${k}" data-noi18n><div class="pv" style="background:radial-gradient(120px 80px at 90% 0%,${a1}44,transparent 70%),linear-gradient(160deg,${bg},${bg2})"><i class="b1" style="background:${tx};opacity:.85"></i><i class="b2" style="background:${tx}"></i><span class="btnp" style="background:linear-gradient(135deg,${a1},${a2})"></span><span class="dots"><b style="background:${a1}"></b><b style="background:${a2}"></b><b style="background:${a3}"></b><b style="background:${a4}"></b></span></div><div class="nm">${t.e} ${t.n}<small>${t.d ? 'Dark' : 'Light'}</small></div><span class="ck">✓</span></button>`;
+}
+VIEWS.themes = () => {
+  const T = SPSBTheme, L = T.read();
+  const segs = (key, map, fmt) => `<div class="segs" data-seg="${key}">${Object.entries(map).map(([k, v]) => `<button class="seg ${String(L[key]) === k ? 'on' : ''}" data-v="${k}">${fmt(v, k)}</button>`).join('')}</div>`;
+  const dk = Object.entries(T.THEMES).filter(([, t]) => t.d), lt = Object.entries(T.THEMES).filter(([, t]) => !t.d);
+  return `<div class="hero"><h1>🎨 থিম স্টুডিও</h1><p>অ্যাপ আর অ্যাডমিন প্যানেলের রং, কার্ডের স্টাইল, ব্যাকগ্রাউন্ড, কোণা, ফন্ট আর লেখার সাইজ নিজের মতো করে নিন। চাপ দিলেই সাথে সাথে বদলে যায়, এই ফোন/কম্পিউটারে মনে থাকে।</p><div class="qa"><button class="btn primary" id="thRand">🎲 সারপ্রাইজ থিম</button><button class="btn" id="thReset">↺ আগের মতো (Aurora)</button></div><span class="paw">🎨</span></div>
+  <div class="card"><h3>🌙 ডার্ক থিম <span class="r">${dk.length}টা</span></h3><div class="thgal">${dk.map(([k, t]) => themeCard(k, t, L.theme === k)).join('')}</div></div>
+  <div class="card"><h3>☀️ লাইট থিম <span class="r">${lt.length}টা</span></h3><div class="thgal">${lt.map(([k, t]) => themeCard(k, t, L.theme === k)).join('')}</div></div>
+  <div class="grid g2">
+   <div class="card"><h3>🪟 কার্ডের স্টাইল</h3>${segs('look', T.LOOKS, v => `${v[0]}<small>${v[1]}</small>`)}
+    <h3 style="margin-top:18px">🌌 ব্যাকগ্রাউন্ড</h3>${segs('bg', T.BGS, v => `${v[0]}<small>${v[1]}</small>`)}</div>
+   <div class="card"><h3>🔠 ফন্ট</h3>${segs('font', T.FONTS, (v, k) => `<span style="font-family:${v[1].replace(/"/g, "'")}">${v[0]} · Aa অআ</span>`)}
+    <h3 style="margin-top:18px">🔍 লেখার সাইজ</h3>${segs('size', T.SIZES, v => v[0])}
+    <h3 style="margin-top:18px">⬜ কোণা</h3>${segs('shape', T.SHAPES, v => v[0])}</div>
+  </div>
+  <div class="card"><h3>⚙️ আরও</h3>
+   <div class="setrow"><div class="grow"><b>সময় দেখে অটো ডার্ক/লাইট</b><small>সন্ধ্যা ৭টা থেকে সকাল ৭টা ডার্ক, দিনে লাইট (বাছাই করা থিমের জোড়া)</small></div>${sw('thAuto', L.auto)}</div>
+   <div class="setrow"><div class="grow"><b>কমপ্যাক্ট লেআউট</b><small>এক স্ক্রিনে বেশি তথ্য, ছোট ফাঁকা জায়গা</small></div>${sw('thDense', L.dense)}</div>
+   <div class="setrow"><div class="grow"><b>কম্পন (Haptic)</b><small>বাটন চাপলে ফোন হালকা কাঁপবে</small></div>${sw('thHap', localStorage.getItem('spsb_haptic') !== '0')}</div>
+   <div class="setrow"><div class="grow"><b>অ্যানিমেশন কম</b><small>পুরনো ফোনে দ্রুত চলবে</small></div>${sw('thCalm', localStorage.getItem('spsb_calm') === '1')}</div></div>`;
+};
+MOUNT.themes = () => {
+  const v = $('#view'), T = SPSBTheme;
+  const set = patch => { T.save(patch); haptic(10); syncThemes(); };
+  v.querySelectorAll('[data-th]').forEach(b => b.onclick = () => set({ theme: b.dataset.th, auto: false }));
+  v.querySelectorAll('[data-seg]').forEach(g => g.onclick = e => { const b = e.target.closest('[data-v]'); if (b) set({ [g.dataset.seg]: b.dataset.v }); });
+  $('#thAuto').onchange = e => set({ auto: e.target.checked });
+  $('#thDense').onchange = e => set({ dense: e.target.checked });
+  $('#thHap').onchange = e => { localStorage.setItem('spsb_haptic', e.target.checked ? '1' : '0'); haptic(20); };
+  $('#thCalm').onchange = e => { localStorage.setItem('spsb_calm', e.target.checked ? '1' : '0'); document.body.classList.toggle('calm', e.target.checked); };
+  $('#thRand').onclick = () => { const ks = Object.keys(T.THEMES), looks = Object.keys(T.LOOKS), bgs = Object.keys(T.BGS); const r = a => a[Math.floor(Math.random() * a.length)]; set({ theme: r(ks), look: r(looks), bg: r(bgs.slice(0, 3)), auto: false }); };
+  $('#thReset').onclick = () => set(Object.assign({}, T.DEF));
+};
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 function installApp() { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else modal(`<h3>📲 অ্যাপ হিসেবে রাখুন</h3><p style="margin:10px 0">অ্যান্ড্রয়েড: Chrome-এ উপরের ⋮ মেনু → <b>Install app</b> বা <b>Add to Home screen</b>।<br>আইফোন: Safari-তে শেয়ার → <b>Add to Home Screen</b>।<br><br>আলাদা APK ফাইলও আছে, Claude লিংক দিয়েছে।</p><button class="btn primary" data-close>ঠিক আছে</button>`); }
@@ -880,7 +928,7 @@ $('#gsearch').addEventListener('keydown', async e => {
   const p = ST.products.find(x => (pname(x) + ' ' + x.brand).toLowerCase().includes(q)); if (p) return editProduct(p.id);
   toast('কিছু পাওয়া যায়নি');
 });
-$('#orbBtn').onclick = () => sheet(`<h2 style="margin-bottom:4px">✨ সব সেকশন</h2><p class="muted small">যেকোনো জায়গায় যান</p>${tilesHTML()}`);
+$('#orbBtn').onclick = () => { sheet(`<h2 style="margin-bottom:4px">✨ সব সেকশন</h2><p class="muted small">যেকোনো জায়গায় যান</p><button class="btn wide" id="shSearch" style="margin-top:10px;justify-content:flex-start">⌕ অর্ডার, ফোন, প্রোডাক্ট বা থিম খুঁজুন…</button>${tilesHTML()}`); const b = $('#shSearch'); if (b) b.onclick = () => { $('#sheet').classList.add('hidden'); window.openCmd && openCmd(); }; };
 $('#mBrand').onclick = () => go('dashboard');
 $('#bellBtn').onclick = () => go(ST.orders.some(o => o.status === 'new') ? 'orders' : ST.chats.some(c => c.unread) ? 'chat' : 'notify');
 $('#fab').onclick = () => sheet(`<h2>＋ দ্রুত কাজ</h2><div class="tiles" style="margin-top:14px">
@@ -894,7 +942,7 @@ $('#fab').onclick = () => sheet(`<h2>＋ দ্রুত কাজ</h2><div clas
   const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; P = Array.from({ length: Math.min(90, W / 12) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + .2, v: Math.random() * .25 + .05, a: Math.random() })); };
   rs(); addEventListener('resize', rs);
   if (localStorage.getItem('spsb_calm') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const f = () => { x.clearRect(0, 0, W, H); for (const p of P) { p.y -= p.v; p.a += .02; if (p.y < 0) { p.y = H; p.x = Math.random() * W; } x.globalAlpha = .3 + Math.sin(p.a) * .3; x.fillStyle = document.documentElement.dataset.theme === 'light' ? '#ff3d8b' : '#fff'; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); } requestAnimationFrame(f); };
+  const f = () => { x.clearRect(0, 0, W, H); for (const p of P) { p.y -= p.v; p.a += .02; if (p.y < 0) { p.y = H; p.x = Math.random() * W; } x.globalAlpha = .3 + Math.sin(p.a) * .3; x.fillStyle = window.SPSB_STAR || '#fff'; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); } requestAnimationFrame(f); };
   f();
 })();
 

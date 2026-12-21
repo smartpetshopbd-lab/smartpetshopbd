@@ -28,7 +28,7 @@ function shopFacts(S) {
   const sh = S.ship || {};
   return [
     `Phone/WhatsApp: ${S.phone || '01993-494578'}`,
-    `Address: ${S.address_bn || ''} (${S.address_en || ''})`,
+    `We are home delivery only: there is no physical shop to visit, never give an address. Orders are delivered to the customer's door anywhere in Bangladesh.`,
     `Open: ${S.hours_bn || 'প্রতিদিন সকাল ১০টা – রাত ১০টা'}`,
     `Delivery all over Bangladesh. Dhaka city ${tk((sh.city || {}).k1 || S.fee_inside || 70)} (${(sh.city || {}).eta || '১-২ দিন'}), Dhaka district ${tk((sh.sub || {}).k1 || 90)} (${(sh.sub || {}).eta || '২-৩ দিন'}), outside Dhaka ${tk((sh.out || {}).k1 || S.fee_outside || 130)} (${(sh.out || {}).eta || '২-৪ দিন'}); +৳20 per extra kg after 1kg.`,
     S.free_delivery ? `Free delivery on orders of ${tk(S.free_delivery)} or more.` : '',
@@ -57,7 +57,7 @@ const RULES = [
     return `🚚 ডেলিভারি চার্জ: ঢাকা সিটি ${tk((sh.city || {}).k1 || 70)}, ঢাকা জেলার অন্য এলাকা ${tk((sh.sub || {}).k1 || 90)}, ঢাকার বাইরে ${tk((sh.out || {}).k1 || 130)}। ১ কেজির বেশি হলে প্রতি কেজিতে +৳২০।${S.free_delivery ? ` ${tk(S.free_delivery)}+ অর্ডারে ডেলিভারি ফ্রি! 🎁` : ''}`; } },
   { k: /(কত দিন|কতদিন|কবে পাব|কবে পাবো|how long|delivery time|kobe|koto din|পৌঁছাবে)/i, a: S => `⏱️ ঢাকা সিটিতে সাধারণত ${(S.ship && S.ship.city && S.ship.city.eta) || '১-২ দিন'}, ঢাকার বাইরে ${(S.ship && S.ship.out && S.ship.out.eta) || '২-৪ দিন'} লাগে।` },
   { k: /(বিকাশ|bkash|payment|পেমেন্ট|টাকা কিভাবে|টাকা দিব|cash on|ক্যাশ)/i, a: S => `💳 ক্যাশ অন ডেলিভারি আছে, প্রোডাক্ট হাতে পেয়ে টাকা দেবেন। চাইলে বিকাশেও (${S.bkash_number || S.phone}, Send Money) দিতে পারেন।` },
-  { k: /(ঠিকানা|address|location|কোথায়|কোথায়|dokan|দোকান|shop kothay)/i, a: S => `📍 আমাদের দোকান: ${S.address_bn || 'চক মিরপুর, ঢাকা ১২১৬'}। ${S.hours_bn || 'প্রতিদিন সকাল ১০টা – রাত ১০টা'} খোলা।` },
+  { k: /(ঠিকানা|address|location|কোথায়|কোথায়|dokan|দোকান|shop kothay)/i, a: S => `🏠 আমরা শুধু হোম ডেলিভারি করি, সরাসরি দোকান নেই। ঢাকা ও সারা বাংলাদেশে আপনার ঠিকানায় পৌঁছে দিই, ক্যাশ অন ডেলিভারি। অর্ডার নেওয়া হয় ${S.hours_bn || 'প্রতিদিন সকাল ১০টা – রাত ১০টা'}।` },
   { k: /(খোলা|বন্ধ|open|close|সময়|সময়|hours)/i, a: S => `🕙 আমরা ${S.hours_bn || 'প্রতিদিন সকাল ১০টা – রাত ১০টা'} খোলা থাকি।` },
   { k: /(অর্ডার করব|অর্ডার করতে|order korbo|how to order|অর্ডার কিভাবে|order dibo|নিতে চাই|কিনতে চাই)/i, a: () => `🛒 ওয়েবসাইটে প্রোডাক্ট কার্টে যোগ করে অর্ডার করতে পারেন: ${PUBLIC}\nঅথবা এখানেই আপনার নাম, ফোন নম্বর আর পুরো ঠিকানা লিখে দিন, আমরা কল করে কনফার্ম করব। ✅` },
   { k: /(ফোন নম্বর|phone|number|কল|whatsapp|হোয়াটসঅ্যাপ)/i, a: S => `📞 কল বা WhatsApp: ${S.phone || '01993-494578'}` },
@@ -87,7 +87,7 @@ async function aiReply(env, c, S, products, train) {
   const lastText = last.filter(m => m.from === 'customer').slice(-2).map(m => m.text).join(' ');
   const ps = findProducts(products, lastText, 6);
   const faq = (train.faq || []).slice(0, 25).map(f => `Q: ${f.q}\nA: ${f.a}`).join('\n');
-  const sys = `You are the friendly customer-support assistant of Smart Pet Shop BD, a pet shop (mostly cat products) in Mirpur, Dhaka, Bangladesh, chatting on the shop's website.
+  const sys = `You are the friendly customer-support assistant of Smart Pet Shop BD, an online pet shop (mostly cat products) in Dhaka, Bangladesh with home delivery only (no walk-in shop), chatting on the shop's website.
 Reply in the customer's language: Bangla (Bengali script) if they write Bangla or Banglish, English if they write English. Keep it short: 1-4 sentences, warm and polite, a single emoji at most.
 Only use the facts below. Never invent prices, stock, discounts or policies. If you don't know, say a team member will reply soon and give the phone number. Don't give medical diagnoses; for a sick pet, suggest seeing a vet.
 For an order, ask for name, phone and full address, or point to the website. Product links are fine.
