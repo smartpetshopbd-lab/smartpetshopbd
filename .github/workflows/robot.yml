@@ -1,0 +1,22 @@
+# Poster robot: every 30 minutes asks the shop whether one of today's 3-4 poster times has come.
+# If yes it draws a premium poster of an in-stock product and publishes it on the website and the Facebook page.
+# The robot is switched on/off from the admin panel (Robot section); no secrets are needed (GitHub OIDC).
+name: Robot posters
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: robot, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Make and publish a poster if one is due
+        run: node scripts/robot-run.mjs
