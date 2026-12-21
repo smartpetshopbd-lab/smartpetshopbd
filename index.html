@@ -17,15 +17,20 @@
 <meta property="og:url" content="https://smartpetshopbd.pages.dev/">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="application-name" content="Smart Pet Shop BD">
+<meta name="apple-mobile-web-app-title" content="Smart Pet Shop BD">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600;1,700&family=Outfit:wght@300;400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"PetStore","@id":"https://smartpetshopbd.pages.dev/#store","name":"Smart Pet Shop BD","slogan":"Happy Pets, Happy Life","url":"https://smartpetshopbd.pages.dev/","logo":"https://smartpetshopbd.pages.dev/assets/logo.png","image":"https://smartpetshopbd.pages.dev/assets/og-image.jpg","telephone":"+8801993494578","email":"smartpetshopbd77@gmail.com","priceRange":"৳","currenciesAccepted":"BDT","paymentAccepted":"bKash","address":{"@type":"PostalAddress","streetAddress":"Chak Mirpur","addressLocality":"Dhaka","postalCode":"1216","addressCountry":"BD"},"areaServed":"Bangladesh","brand":[{"@type":"Brand","name":"Reflex Plus"},{"@type":"Brand","name":"Royal Canin"},{"@type":"Brand","name":"Versele-Laga Lara"},{"@type":"Brand","name":"Bioline"},{"@type":"Brand","name":"Clean+"}]},
-{"@type":"WebSite","@id":"https://smartpetshopbd.pages.dev/#site","url":"https://smartpetshopbd.pages.dev/","name":"Smart Pet Shop BD","inLanguage":"en"},
+{"@type":"PetStore","@id":"https://smartpetshopbd.pages.dev/#store","name":"Smart Pet Shop BD","slogan":"Happy Pets, Happy Life","url":"https://smartpetshopbd.pages.dev/","alternateName":["SmartPetShopBD","Smart Pet Shop Bangladesh","স্মার্ট পেট শপ বিডি"],"logo":"https://smartpetshopbd.pages.dev/assets/logo-square.png","sameAs":["https://www.facebook.com/profile.php?id=61591828791147"],"image":"https://smartpetshopbd.pages.dev/assets/og-image.jpg","telephone":"+8801993494578","email":"smartpetshopbd77@gmail.com","priceRange":"৳","currenciesAccepted":"BDT","paymentAccepted":"bKash","address":{"@type":"PostalAddress","streetAddress":"Chak Mirpur","addressLocality":"Dhaka","postalCode":"1216","addressCountry":"BD"},"areaServed":"Bangladesh","brand":[{"@type":"Brand","name":"Reflex Plus"},{"@type":"Brand","name":"Royal Canin"},{"@type":"Brand","name":"Versele-Laga Lara"},{"@type":"Brand","name":"Bioline"},{"@type":"Brand","name":"Clean+"}]},
+{"@type":"WebSite","@id":"https://smartpetshopbd.pages.dev/#site","url":"https://smartpetshopbd.pages.dev/","name":"Smart Pet Shop BD","alternateName":["SmartPetShopBD","Smart Pet Shop Bangladesh","স্মার্ট পেট শপ বিডি"],"publisher":{"@id":"https://smartpetshopbd.pages.dev/#store"},"inLanguage":["en","bn"]},
+{"@type":"Organization","@id":"https://smartpetshopbd.pages.dev/#org","name":"Smart Pet Shop BD","url":"https://smartpetshopbd.pages.dev/","logo":"https://smartpetshopbd.pages.dev/assets/logo-square.png","sameAs":["https://www.facebook.com/profile.php?id=61591828791147"]},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"How do I order from Smart Pet Shop BD?","acceptedAnswer":{"@type":"Answer","text":"Add products to your cart and check out on the website with bKash, or tap Order on WhatsApp, or call 01993-494578. We confirm your order and deliver to your home with Steadfast Courier."}},
 {"@type":"Question","name":"Do you deliver outside Dhaka?","acceptedAnswer":{"@type":"Answer","text":"Yes, home delivery to all 64 districts by Steadfast Courier. Dhaka city ৳70 (1-2 days), Savar/Keraniganj and other Dhaka district upazilas ৳90 (2-3 days), outside Dhaka ৳110-130 (2-4 days); the checkout shows the exact charge for your thana. Free delivery on orders over ৳1000."}},
@@ -703,7 +708,7 @@ let pPushed=false;
 function openP(id,fromPop){const p=P.find(x=>x.id===id);if(!p)return;const o=off(p),out=oos(p),w=pWeight(p)+0.2,z=zone();
  const rel=P.filter(x=>x.cat===p.cat&&x.id!==p.id&&!oos(x)).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,10);
  const more=P.filter(x=>x.brand&&x.brand===p.brand&&x.id!==p.id&&!oos(x)&&!rel.includes(x)).slice(0,10);
- const waBuy=waLink('Hello Smart Pet Shop BD! I want to order:\n• '+name(p)+(p.size?' ('+p.size+')':'')+' × 1 = '+money(p.price)+'\n'+location.origin+'/#p='+p.id);
+ const waBuy=waLink('Hello Smart Pet Shop BD! I want to order:\n• '+name(p)+(p.size?' ('+p.size+')':'')+' × 1 = '+money(p.price)+'\n'+location.origin+'/p/'+encodeURIComponent(p.id));
  const ask=waLink('Hello Smart Pet Shop BD, when will this be back in stock?\n• '+name(p)+(p.size?' ('+p.size+')':''));
  const desc=p.desc_bn||p.desc_en;
  $('#mbox').innerHTML=`<div class="pp-top"><button class="pp-back" data-close aria-label="Back"><svg class="i"><use href="#i-l"/></svg>Back</button><nav class="pp-crumb"><a data-close>Home</a> / <a data-close>${esc(CATS[p.cat]||'Shop')}</a>${p.brand?` / <span>${esc(p.brand)}</span>`:''}</nav><div class="pp-ic">${wishBtn(p).replace('class="wish','class="wish wl3')}<button class="pp-sh" data-share="${esc(p.id)}" aria-label="Share">↗</button><button class="pp-sh" data-opencart aria-label="Cart">🛒</button></div></div>
@@ -744,7 +749,7 @@ document.addEventListener('click',e=>{const t=e.target;let el;
  if(el=t.closest('[data-area]')){area=el.dataset.area;localStorage.setItem('spsArea',area);drawCart();return}
  if(t.closest('[data-opencart]')){e.preventDefault();closeAll();openCart();$('#toast').classList.remove('on');return}
  if(t.closest('[data-msorder]')){e.preventDefault();const txt=orderText();(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).catch(()=>{}).finally(()=>{const ts=$('#toast');ts.textContent='Order copied – paste it in Messenger';ts.classList.add('on');setTimeout(()=>ts.classList.remove('on'),3500);window.open(msLink(),'_blank','noopener')});return}
- if(el=t.closest('[data-share]')){const p=P.find(x=>x.id===el.dataset.share),u=location.origin+'/#p='+encodeURIComponent(el.dataset.share);if(navigator.share)navigator.share({title:name(p),text:name(p)+' – '+money(p.price),url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);el.textContent='✓ লিংক কপি হয়েছে'}return}
+ if(el=t.closest('[data-share]')){const p=P.find(x=>x.id===el.dataset.share),u=location.origin+'/p/'+encodeURIComponent(el.dataset.share);if(navigator.share)navigator.share({title:name(p),text:name(p)+' – '+money(p.price),url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);el.textContent='✓ লিংক কপি হয়েছে'}return}
  if(t.closest('[data-close]')){closeAll();if(t.closest('[data-go-shop]'))$('#shop').scrollIntoView();return}
  if(el=t.closest('[data-open]')){e.preventDefault();openP(el.dataset.open);return}
  if(el=t.closest('[data-go]')){filt=el.dataset.go;sub='';shown=20;render();return}
