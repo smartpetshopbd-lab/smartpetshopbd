@@ -6,7 +6,7 @@ import { today, logActivity } from './_util.js';
 
 export const GRAPH = 'https://graph.facebook.com/v25.0';
 export const PUBLIC = 'https://smartpetshopbd.pages.dev'; // links in captions always point at the live shop
-export const STYLE_KEYS = ['clean', 'blush', 'fresh', 'luxe', 'bold', 'magazine', 'neon'];
+export const STYLE_KEYS = ['pro', 'promo', 'clean', 'blush', 'fresh', 'luxe', 'bold', 'magazine', 'neon'];
 // styles of the earlier poster engine, kept so saved robot settings still work
 export const OLD_STYLE = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel: 'blush', split: 'magazine', aurora: 'neon' };
 const fixStyles = a => [...new Set((a || []).map(s => OLD_STYLE[s] || s).filter(s => STYLE_KEYS.includes(s)))];
@@ -22,13 +22,14 @@ const P = (env, k, v) => env.DATA.put(k, JSON.stringify(v));
 export async function getCfg(env) {
   const c = Object.assign({}, CFG_DEF, await J(env, 'robot:cfg', {}));
   c.styles = fixStyles(c.styles); if (!c.styles.length) c.styles = STYLE_KEYS.slice();
+  if (!c.stylesV4) { c.styles = [...new Set(['pro', 'promo', ...c.styles])]; c.stylesV4 = true; } // the e-commerce styles are new: switch them on once
   return c;
 }
 export async function saveCfg(env, c) {
   const n = Object.assign({}, CFG_DEF, c);
   n.perDay = Math.max(1, Math.min(6, +n.perDay || 4));
   n.times = (Array.isArray(n.times) ? n.times : CFG_DEF.times).filter(t => /^\d{2}:\d{2}$/.test(t)).slice(0, 6).sort();
-  n.styles = fixStyles(n.styles); if (!n.styles.length) n.styles = STYLE_KEYS.slice();
+  n.styles = fixStyles(n.styles); if (!n.styles.length) n.styles = STYLE_KEYS.slice(); n.stylesV4 = true;
   n.size = ['post', 'portrait', 'story'].includes(n.size) ? n.size : 'portrait';
   n.exclude = (n.exclude || []).map(String).slice(0, 500); n.pin = (n.pin || []).map(String).slice(0, 50);
   await P(env, 'robot:cfg', n); return n;
@@ -190,13 +191,14 @@ export async function aiBackground(env, p, prompt) {
 
 /* ---------- product cut-outs (made once by the AI model in a browser, kept as PNG) ---------- */
 export const getCuts = env => J(env, 'ai:cuts', {});
-export async function saveCut(env, pid, src, b64) {
-  if (!pid || !b64 || b64.length < 500 || b64.length > 6_000_000) return null;
+export async function saveCut(env, pid, src, b64, by = 'browser') {
+  if (!pid || !b64 || b64.length < 500 || b64.length > 8_000_000) return null;
+  { const c0 = (await getCuts(env))[pid]; if (by !== 'server' && c0 && c0.by === 'server' && c0.src === String(src || '').slice(0, 400)) return c0; } // never replace a server-quality cut-out with a browser one
   const name = `cut-${String(pid).replace(/[^a-z0-9-]/gi, '').slice(0, 60)}-${Date.now().toString(36)}.png`;
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   await env.DATA.put('img:images/u/' + name, bin, { metadata: { type: 'image/png' } });
   const cuts = await getCuts(env); const old = cuts[pid];
-  cuts[pid] = { img: 'images/u/' + name, src: String(src || '').slice(0, 400), t: Date.now() };
+  cuts[pid] = { img: 'images/u/' + name, src: String(src || '').slice(0, 400), t: Date.now(), by };
   await P(env, 'ai:cuts', cuts);
   if (old && old.img) await env.DATA.delete('img:' + old.img).catch(() => {});
   return cuts[pid];

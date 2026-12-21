@@ -1,0 +1,33 @@
+# Product cut-outs: removes the background of every in-stock product photo once (rembg / BiRefNet, much cleaner
+# than the in-browser model) and keeps the PNG in the shop, so the robot and the admin AI studio draw clean posters.
+# Runs after the product list changes, every night, or by hand. No secrets (GitHub OIDC).
+name: Product cut-outs
+on:
+  push:
+    branches: [main]
+    paths: ['data/products.json', 'scripts/cut.py', '.github/workflows/cutouts.yml']
+  schedule:
+    - cron: '17 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: cutouts, cancel-in-progress: false }
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Background-removal model cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rembg
+            ~/.u2net
+          key: rembg-birefnet-lite-v1
+      - run: pip install -q "rembg[cpu]" pillow
+      - name: Cut out products that need it
+        run: python3 scripts/cut.py --shop --max 600

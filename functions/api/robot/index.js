@@ -74,6 +74,12 @@ export async function onRequestPost({ request, env }) {
       if (A === 'del') posts = posts.filter(x => x.id !== b.id); else posts.forEach(x => { if (x.id === b.id) x.hidden = !x.hidden; });
       await savePosts(env, posts); return json({ ok: true });
     }
+    if (A === 'fbpost') { // post an already published poster to the Facebook page (e.g. one made before the page was connected)
+      need('posts'); const posts = await getPosts(env), p = posts.find(x => x.id === b.id); if (!p) return json({ ok: false, error: 'পোস্ট পাওয়া যায়নি' }, 404);
+      p.fb = await fbPost(env, origin + '/' + p.img, b.caption ? String(b.caption).slice(0, 3000) : p.caption); await savePosts(env, posts);
+      await logActivity(env, u.email, 'ফেসবুকে পোস্ট: ' + (p.name || p.head) + (p.fb.ok ? ' ✓' : ' ✗ ' + p.fb.err), 'robot');
+      return json({ ok: !!p.fb.ok, fb: p.fb, error: p.fb.ok ? undefined : p.fb.err });
+    }
     if (A === 'skip') { // mark today's slot as done without posting
       need('settings'); const st = await getState(env); st.done[b.slot] = { t: Date.now(), skipped: true }; await saveState(env, st); return json({ ok: true });
     }

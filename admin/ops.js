@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '2.2';
+  const WEB_BUILD = '3.0';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -92,13 +92,23 @@
 
   /* =================== shared: render + publish =================== */
   const savingCut = new Set();
-  async function renderJob(job) {
+  let renderQ = Promise.resolve();
+  function renderJob(job) { const r = renderQ.then(() => renderJob1(job)); renderQ = r.catch(() => {}); return r; }
+  async function renderJob1(job) {
+    await new Promise(r => setTimeout(r, 30)); // let the screen update between posters
     const c = document.createElement('canvas'); await PE().render(c, job);
     if (c._freshCut && job.p && job.p.id && !job.p.cut && !savingCut.has(job.p.id + job.p.image)) { savingCut.add(job.p.id + job.p.image); // first AI cut-out of this product: keep it, so next time (and the robot) it is instant
       job.p.cut = 'pending';
       api('ai', { body: { action: 'cut', pid: job.p.id, png: c._freshCut } }).then(j => { job.p.cut = '/' + j.cut.img; (AS.cuts = AS.cuts || {})[job.p.id] = j.cut; }).catch(() => { job.p.cut = ''; });
     }
     return c.toDataURL('image/jpeg', 0.92);
+  }
+  // Shown wherever a Facebook post is asked for but the page is not connected yet.
+  function fbNeed() {
+    modal(`<div class="between"><h3>📘 ফেসবুক পেজ সংযুক্ত করুন</h3><button class="ibtn" data-close>✕</button></div>
+      <p style="margin:10px 0">অটো ফেসবুক পোস্টের জন্য একবার পেজটা অ্যাডমিনের সাথে জোড়া লাগাতে হবে। সংযুক্ত হয়ে গেলে রোবট, AI স্টুডিও আর ডিজাইন স্টুডিও, সব জায়গার "📣 পোস্ট" বাটন চাপলেই ছবি সরাসরি পেজে চলে যাবে।</p>
+      <ol class="muted small" style="margin:0 0 12px 18px;line-height:1.9"><li>রোবট সেকশনে "📘 ফেসবুক পেজ" কার্ডে যান</li><li>Meta থেকে পাওয়া পেজ টোকেন সেখানে বসিয়ে "🔗 সংযুক্ত করুন" চাপুন</li><li>টোকেন বানানোতে Claude সাহায্য করবে, থ্রেডে শুধু লিখুন "ফেসবুক টোকেন বানাতে সাহায্য করো"</li></ol>
+      <div class="row end"><button class="btn" data-close>পরে</button><button class="btn primary" onclick="closeModal();go('robot')">🦾 রোবট সেকশনে যাই</button></div>`);
   }
   async function robotInfo(force) { if (!ST.robot || force) ST.robot = await api('robot'); return ST.robot; }
   async function publishModal(url, job, onDone) {
@@ -108,8 +118,9 @@
       <div class="grid g2" style="margin-top:10px"><img src="${url}" style="width:100%;border-radius:16px" alt="">
       <div><label>ফেসবুক ক্যাপশন (বদলাতে পারেন)</label><textarea id="pbCap" style="min-height:260px">${esc(job.caption || '')}</textarea>
       <div class="setrow"><div class="grow"><b>🌐 ওয়েবসাইটে দেখাবে</b><small>হোমপেজের "আজকের স্পেশাল" অংশে</small></div>${sw('pbSite', true)}</div>
-      <div class="setrow"><div class="grow"><b>📘 ফেসবুক পেজে পোস্ট</b><small>${fbOn ? 'পেজ: ' + esc(R.fb.name) : 'পেজ এখনো সংযুক্ত নয় (রোবট সেকশন থেকে করুন)'}</small></div>${sw('pbFb', fbOn, fbOn ? '' : 'disabled')}</div>
+      <div class="setrow"><div class="grow"><b>📘 ফেসবুক পেজে পোস্ট</b><small>${fbOn ? 'পেজ: ' + esc(R.fb.name) : 'পেজ এখনো সংযুক্ত নয়। <a href="#" data-fbneed style="text-decoration:underline">কীভাবে সংযুক্ত করবেন →</a>'}</small></div>${sw('pbFb', fbOn, fbOn ? '' : 'disabled')}</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="pbGo">🚀 এখনই প্রকাশ করুন</button><a class="btn" download="smartpetshop-${esc(job.p.id || 'poster')}.jpg" href="${url}">⬇️ ডাউনলোড</a><button class="btn" id="pbCopy">📋 ক্যাপশন কপি</button></div></div></div>`, el => {
+      const fn = $('[data-fbneed]', el); if (fn) fn.onclick = ev => { ev.preventDefault(); fbNeed(); };
       $('#pbCopy', el).onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('#pbCap').value); toast('📋 কপি হয়েছে'); };
       $('#pbGo', el).onclick = async e => {
         const site = $('#pbSite').checked, fb = $('#pbFb').checked; if (!site && !fb) return toast('অন্তত একটা জায়গা বেছে নিন');
@@ -183,7 +194,7 @@
     <div class="card"><h3>🖼️ রোবটের পোস্টগুলো <span class="r">${R.posts.length}টা</span></h3>
       <div class="posts">${R.posts.map(p => `<div class="post"><a href="../${esc(p.img)}" target="_blank"><img loading="lazy" src="../${esc(p.img)}" alt=""></a><div class="pb"><b>${esc(p.name || p.head)}</b><small class="muted" style="display:block">${tFmt(p.t)} · ${p.by === 'robot' ? '🦾 রোবট' : '👤 ' + esc(String(p.by).split('@')[0])}</small>
         <div>${p.site ? `<span class="tag ${p.hidden ? '' : 't-delivered'}">${p.hidden ? 'সাইটে লুকানো' : '🌐 সাইটে'}</span> ` : ''}${p.fb ? (p.fb.ok ? `<a class="tag t-delivered" target="_blank" href="https://facebook.com/${esc(p.fb.id)}">📘 FB ✓</a>` : `<span class="tag t-rejected" title="${esc(p.fb.err)}">📘 FB ✗</span>`) : ''}</div>
-        <div class="row"><button class="btn sm" data-pcap="${esc(p.id)}">📋</button>${p.site ? `<button class="btn sm" data-phide="${esc(p.id)}">${p.hidden ? '👁️' : '🙈'}</button>` : ''}<button class="btn sm" data-pdel="${esc(p.id)}">🗑️</button></div></div></div>`).join('') || empty('🖼️', 'এখনো কোনো পোস্টার নেই। "এখনই একটা পোস্ট বানাও" চাপুন।')}</div></div>`;
+        <div class="row">${p.fb && p.fb.ok ? '' : `<button class="btn sm primary" data-pfb="${esc(p.id)}">📘 ফেসবুকে পোস্ট</button>`}<button class="btn sm" data-pcap="${esc(p.id)}">📋</button>${p.site ? `<button class="btn sm" data-phide="${esc(p.id)}">${p.hidden ? '👁️' : '🙈'}</button>` : ''}<button class="btn sm" data-pdel="${esc(p.id)}">🗑️</button></div></div></div>`).join('') || empty('🖼️', 'এখনো কোনো পোস্টার নেই। "এখনই একটা পোস্ট বানাও" চাপুন।')}</div></div>`;
   };
   MOUNT.robot = v => {
     const R = ST.robot, c = R.cfg;
@@ -230,6 +241,10 @@
           $('#qEx', el).onclick = async () => { await save({ exclude: ex ? c.exclude.filter(x => x !== p.id) : [...c.exclude, p.id] }); closeModal(); go('robot'); };
           $('#qAi', el).onclick = () => { closeModal(); go('assistant', p.id); };
         });
+      }
+      const pf = e.target.closest('[data-pfb]'); if (pf) {
+        if (!(R.fb && R.fb.connected)) return fbNeed();
+        busy(pf, true); try { await api('robot', { body: { action: 'fbpost', id: pf.dataset.pfb } }); toast('✅ ফেসবুকে পোস্ট হয়েছে'); } catch (er) { toast('❌ ' + er.message, 5000); } return go('robot');
       }
       const cp = e.target.closest('[data-pcap]'); if (cp) { const p = R.posts.find(x => x.id === cp.dataset.pcap); navigator.clipboard && navigator.clipboard.writeText(p.caption || ''); return toast('📋 ক্যাপশন কপি হয়েছে'); }
       const h = e.target.closest('[data-phide]'); if (h) { await api('robot', { body: { action: 'hide', id: h.dataset.phide } }); return go('robot'); }
@@ -376,6 +391,6 @@
   };
   MOUNT.appupdate = v => { $('#auCopy', v).onclick = () => { navigator.clipboard && navigator.clipboard.writeText((VER && VER.app && VER.app.url) || ''); toast('📋 লিংক কপি হয়েছে'); }; };
 
-  window.Ops = { checkUpdate, renderJob, publishModal };
+  window.Ops = { checkUpdate, renderJob, publishModal, fbNeed };
   setTimeout(() => checkUpdate(true), 3000);
 })();

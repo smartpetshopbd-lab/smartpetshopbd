@@ -18,17 +18,28 @@ const plan = await call('GET');
 console.log('plan:', JSON.stringify({ due: plan.due, why: plan.why, slot: plan.slot, product: plan.job && plan.job.p.name, style: plan.job && plan.job.style }));
 if (!plan.due) process.exit(0);
 
-let image, cut, error;
+let image, cut, cutBy, error;
+// No saved cut-out yet: make a clean one here with rembg (BiRefNet) before drawing, instead of the in-browser model.
+if (!plan.job.p.cut) {
+  try {
+    const { writeFileSync, readFileSync } = await import('node:fs');
+    const url = /^https?:/.test(plan.job.p.image) ? plan.job.p.image : SITE + plan.job.p.image;
+    writeFileSync('/tmp/prod.img', Buffer.from(await (await fetch(url)).arrayBuffer()));
+    execSync('pip install -q "rembg[cpu]" pillow && python3 scripts/cut.py /tmp/prod.img /tmp/prod-cut.png', { stdio: 'inherit' });
+    cut = 'data:image/png;base64,' + readFileSync('/tmp/prod-cut.png').toString('base64'); cutBy = 'server';
+    plan.job.p.cut = cut;
+  } catch (e) { console.error('server cut-out failed, the poster engine will try in the browser', e.message); }
+}
 try {
   execSync('npm i --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium && sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null', { stdio: 'inherit' });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(SITE + '/assets/poster-render.html', { waitUntil: 'networkidle' });
+  await page.goto(SITE + '/assets/poster-render.html?v=4', { waitUntil: 'networkidle' });
   image = await page.evaluate(job => window.renderJob(job), plan.job);
-  cut = await page.evaluate(() => window.lastCut);
+  if (!cut) cut = await page.evaluate(() => window.lastCut);
   await browser.close();
 } catch (e) { error = String(e.message || e); console.error(e); }
-const res = await call('POST', { jobId: plan.job.jobId, image, cut, error });
+const res = await call('POST', { jobId: plan.job.jobId, image, cut, cutBy, error });
 console.log('published:', JSON.stringify(res.post || res));
 if (error) process.exit(1);
