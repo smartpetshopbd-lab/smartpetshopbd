@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=6">
+<link rel="stylesheet" href="admin.css?v=7">
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><canvas id="stars"></canvas></div>
@@ -63,6 +63,7 @@
     <a class="ibtn" href="../" target="_blank" rel="noopener" title="সাইট দেখুন">↗</a>
   </header>
 
+  <nav id="secBar" class="secbar"></nav>
   <div id="updBar" class="updbar hidden"></div>
   <main id="view" class="view"></main>
 
@@ -70,8 +71,8 @@
     <button data-go="dashboard"><i>◈</i><span>হোম</span></button>
     <button data-go="orders"><i>🛒</i><span>অর্ডার</span></button>
     <button class="orb" id="orbBtn" aria-label="সব সেকশন"><i>✦</i></button>
-    <button data-go="products"><i>📦</i><span>প্রোডাক্ট</span></button>
-    <button data-go="studio"><i>🎨</i><span>স্টুডিও</span></button>
+    <button data-go="assistant"><i>✨</i><span>AI পোস্টার</span></button>
+    <button data-go="chat"><i>💬</i><span>চ্যাট</span></button>
   </nav>
   <button class="fab" id="fab" title="নতুন">＋</button>
 </div>
@@ -80,10 +81,11 @@
 <div id="modal" class="modal hidden"><div class="modal-in glass" id="modalBody"></div></div>
 <div id="toast" class="toast"></div>
 
-<script src="../assets/poster-engine.js?v=1" defer></script>
-<script src="app.js?v=9" defer></script>
+<script src="../assets/poster-engine.js?v=2" defer></script>
+<script src="app.js?v=10" defer></script>
 <script src="studio.js?v=5" defer></script>
-<script src="ops.js?v=1" defer></script>
+<script src="ops.js?v=2" defer></script>
+<script src="ai.js?v=1" defer></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

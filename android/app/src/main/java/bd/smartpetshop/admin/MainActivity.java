@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
-    static final String VERSION = "1.2";
+    static final String VERSION = "1.3";
     static final String CHANNEL = "spsb_alerts";
     int notifId = 1;
 

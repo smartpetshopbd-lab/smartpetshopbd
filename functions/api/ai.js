@@ -8,7 +8,7 @@ import { aiCopy, aiBackground, getUse, siteData, PUBLIC, AI_DAILY } from './_rob
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
   const use = env.DATA ? await getUse(env) : { n: 0 };
-  return json({ ok: true, on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY });
+  return json({ ok: true, on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, chat: use.chat || 0, limit: AI_DAILY });
 }
 export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }

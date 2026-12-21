@@ -37,40 +37,85 @@
     return fontsP;
   }
 
-  /* ---------- product cut-out: removes a plain white/light background ---------- */
+  /* ---------- product cut-out ----------
+     Removes a plain or softly shaded studio background (white, grey, light gradient) from the product photo:
+     1) estimate the background colour from the border, 2) flood-fill the connected background,
+     3) eat the light halo around the edge, 4) smooth the edge into a clean anti-aliased matte,
+     5) remove the background colour that bled into edge pixels (no white fringe). */
   const cutCache = new Map();
   function cutout(img) {
     if (cutCache.has(img)) return cutCache.get(img);
-    const k = Math.min(1, 900 / Math.max(img.width, img.height));
-    const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    const k = Math.min(2, 1000 / Math.max(img.width, img.height)); // also upsizes small photos for a sharper edge
+    const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), N = w * h;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
-    let d; try { d = x.getImageData(0, 0, w, h); } catch (e) { const r = { c, cut: false }; cutCache.set(img, r); return r; }
-    const px = d.data, light = i => px[i + 3] < 20 || (px[i] > 232 && px[i + 1] > 232 && px[i + 2] > 232 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) < 22);
-    // only cut when most of the border is light
-    let edge = 0, lightEdge = 0;
-    for (let i = 0; i < w; i += 3) { edge += 2; lightEdge += light(i * 4) + light(((h - 1) * w + i) * 4); }
-    for (let j = 0; j < h; j += 3) { edge += 2; lightEdge += light(j * w * 4) + light((j * w + w - 1) * 4); }
-    if (lightEdge / edge < 0.7) { const r = { c, cut: false }; cutCache.set(img, r); return r; }
-    const seen = new Uint8Array(w * h), st = [];
-    const push = p => { if (!seen[p] && light(p * 4)) { seen[p] = 1; st.push(p); } };
-    for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
-    for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
-    while (st.length) { const p = st.pop(), xx = p % w, yy = (p / w) | 0; if (xx > 0) push(p - 1); if (xx < w - 1) push(p + 1); if (yy > 0) push(p - w); if (yy < h - 1) push(p + w); }
-    for (let p = 0; p < w * h; p++) if (seen[p]) px[p * 4 + 3] = 0;
-    // soften the edge: pixels next to removed background get partial alpha
-    for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) {
-      const p = yy * w + xx; if (seen[p]) continue;
-      const n = seen[p - 1] + seen[p + 1] + seen[p - w] + seen[p + w];
-      if (n) px[p * 4 + 3] = Math.min(px[p * 4 + 3], 255 - n * 45);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+    const done = (cv, cut) => { const r = { c: cv, cut }; cutCache.set(img, r); return r; };
+    let d; try { d = x.getImageData(0, 0, w, h); } catch (e) { return done(c, false); }
+    const px = d.data;
+    // 1) background colour = median of border pixels
+    const R = [], G = [], B = [];
+    const take = p => { R.push(px[p * 4]); G.push(px[p * 4 + 1]); B.push(px[p * 4 + 2]); };
+    for (let i = 0; i < w; i += 2) { take(i); take((h - 1) * w + i); take(w + i); take((h - 2) * w + i); }
+    for (let j = 0; j < h; j += 2) { take(j * w); take(j * w + w - 1); take(j * w + 1); take(j * w + w - 2); }
+    const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+    const bg = [med(R.slice()), med(G.slice()), med(B.slice())];
+    const dist = p => { const i = p * 4; if (px[i + 3] < 16) return 0; return Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2])); };
+    const D = new Uint8Array(N); for (let p = 0; p < N; p++) D[p] = Math.min(255, dist(p));
+    // only cut a light, even background (most border pixels close to the median, and the median is light)
+    let near = 0, tot = 0;
+    for (let i = 0; i < R.length; i++) { tot++; if (Math.max(Math.abs(R[i] - bg[0]), Math.abs(G[i] - bg[1]), Math.abs(B[i] - bg[2])) < 40) near++; }
+    const light = bg[0] + bg[1] + bg[2] > 3 * 165;
+    if (near / tot < 0.72 || !light) return done(c, false);
+    // 2) flood fill: background = connected to the border, close to the bg colour (tolerates soft gradients/shadows)
+    const T = 34, Tstep = 10, isB = new Uint8Array(N), st = new Int32Array(N); let sp = 0;
+    const seed = p => { if (!isB[p] && D[p] < T + 14) { isB[p] = 1; st[sp++] = p; } };
+    for (let i = 0; i < w; i++) { seed(i); seed((h - 1) * w + i); }
+    for (let j = 0; j < h; j++) { seed(j * w); seed(j * w + w - 1); }
+    const lum = p => px[p * 4] + px[p * 4 + 1] + px[p * 4 + 2];
+    while (sp) {
+      const p = st[--sp], xx = p % w, yy = (p / w) | 0;
+      const tryN = q => { if (isB[q]) return; if (D[q] < T || (D[q] < T * 2.2 && Math.abs(lum(q) - lum(p)) < Tstep * 3)) { isB[q] = 1; st[sp++] = q; } };
+      if (xx > 0) tryN(p - 1); if (xx < w - 1) tryN(p + 1); if (yy > 0) tryN(p - w); if (yy < h - 1) tryN(p + w);
     }
-    x.putImageData(d, 0, 0);
-    // trim empty margins
+    // 3) eat the light halo: foreground pixels touching background that are still close to the bg colour
+    for (let pass = 0; pass < 2; pass++) {
+      const add = [];
+      for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++) {
+        const p = yy * w + xx; if (isB[p]) continue;
+        if ((isB[p - 1] || isB[p + 1] || isB[p - w] || isB[p + w]) && D[p] < 70) add.push(p);
+      }
+      add.forEach(p => { isB[p] = 1; });
+    }
+    // remove tiny islands of background-coloured specks inside nothing (keep holes inside the product as they are)
+    // 4) smooth matte: blur the hard mask and sharpen with a smoothstep -> clean, non-jagged edge
+    let A = new Float32Array(N); for (let p = 0; p < N; p++) A[p] = isB[p] ? 0 : 1;
+    const r = Math.max(1, Math.round(Math.max(w, h) / 450));
+    const blur = (src, rad) => {
+      const tmp = new Float32Array(N), out = new Float32Array(N), win = rad * 2 + 1;
+      for (let yy = 0; yy < h; yy++) { let acc = 0; const row = yy * w; for (let xx = -rad; xx <= rad; xx++) acc += src[row + Math.min(w - 1, Math.max(0, xx))];
+        for (let xx = 0; xx < w; xx++) { tmp[row + xx] = acc / win; acc += src[row + Math.min(w - 1, xx + rad + 1)] - src[row + Math.max(0, xx - rad)]; } }
+      for (let xx = 0; xx < w; xx++) { let acc = 0; for (let yy = -rad; yy <= rad; yy++) acc += tmp[Math.min(h - 1, Math.max(0, yy)) * w + xx];
+        for (let yy = 0; yy < h; yy++) { out[yy * w + xx] = acc / win; acc += tmp[Math.min(h - 1, yy + rad + 1) * w + xx] - tmp[Math.max(0, yy - rad) * w + xx]; } }
+      return out;
+    };
+    A = blur(blur(A, r), r);
+    for (let p = 0; p < N; p++) { const t = Math.min(1, Math.max(0, (A[p] - 0.38) / 0.3)); A[p] = t * t * (3 - 2 * t); }
+    // 5) write alpha and decontaminate edge colours (un-mix the background colour)
     let x0 = w, y0 = h, x1 = 0, y1 = 0;
-    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (px[(yy * w + xx) * 4 + 3] > 30) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
-    let out = c;
-    if (x1 > x0 && y1 > y0) { out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1; out.getContext('2d').drawImage(c, -x0, -y0); }
-    const r = { c: out, cut: true }; cutCache.set(img, r); return r;
+    for (let p = 0; p < N; p++) {
+      const a = A[p], i = p * 4;
+      if (a <= 0.004) { px[i + 3] = 0; continue; }
+      if (a < 0.98) for (let ch = 0; ch < 3; ch++) px[i + ch] = Math.max(0, Math.min(255, (px[i + ch] - (1 - a) * bg[ch]) / a));
+      px[i + 3] = Math.round(Math.min(px[i + 3], a * 255));
+      if (px[i + 3] > 30) { const xx = p % w, yy = (p / w) | 0; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    }
+    // a cut that removed almost everything or almost nothing is not trustworthy
+    const area = (x1 - x0 + 1) * (y1 - y0 + 1) / N;
+    if (!(x1 > x0 && y1 > y0) || area < 0.06) return done(c, false);
+    x.putImageData(d, 0, 0);
+    const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+    out.getContext('2d').drawImage(c, -x0, -y0);
+    return done(out, true);
   }
 
   /* ---------- drawing helpers ---------- */
@@ -181,6 +226,33 @@
     }
     x.restore(); return o.size * 1.15;
   }
+  // Product details instead of a price (the shop does not show prices on posters):
+  // small rounded chips such as "3kg প্যাক", "১০০% অরিজিনাল", plus AI-picked benefits.
+  function detailBlock(x, j, X, Y, o) {
+    const list = (j.feats && j.feats.length ? j.feats : []).slice(0, 3);
+    if (j.p.size && !list.some(f => f.includes(j.p.size))) list.unshift(j.p.size + ' প্যাক');
+    if (list.length < 3) list.push('১০০% অরিজিনাল');
+    if (list.length < 3) list.push('সারা দেশে হোম ডেলিভারি');
+    const fs = Math.round(o.size * 0.36), ph = fs * 1.85, gap = fs * 0.45, maxW = o.maxW || x.canvas.width * 0.56;
+    x.save(); x.font = `600 ${fs}px ${BN}`; x.textBaseline = 'middle';
+    const items = list.slice(0, 3).map(t => { let s = '✓ ' + t; while (x.measureText(s).width > maxW - fs * 1.4 && s.length > 6) s = s.slice(0, -2); if (s !== '✓ ' + t) s += '…'; return { s, w: x.measureText(s).width + fs * 1.3 }; });
+    // lay out in rows that fit maxW
+    const rows = [[]]; let rw = 0;
+    items.forEach(it => { if (rw && rw + gap + it.w > maxW) { rows.push([]); rw = 0; } rows[rows.length - 1].push(it); rw += (rw ? gap : 0) + it.w; });
+    rows.slice(0, 2).forEach((row, ri) => {
+      const total = row.reduce((a, it) => a + it.w, 0) + gap * (row.length - 1);
+      let cx = o.align === 'center' ? X - total / 2 : o.align === 'right' ? X - total : X;
+      const cy = Y + ri * (ph + gap);
+      row.forEach(it => {
+        x.globalAlpha = o.chipAlpha || 0.16; x.fillStyle = o.color; rr(x, cx, cy, it.w, ph, ph / 2); x.fill();
+        x.globalAlpha = 1; x.strokeStyle = o.color; x.lineWidth = 1.5; x.globalAlpha = 0.45; x.stroke(); x.globalAlpha = 1;
+        x.fillStyle = o.ink || o.color; x.textAlign = 'left'; x.fillText(it.s, cx + fs * 0.65, cy + ph / 2 + fs * 0.04);
+        cx += it.w + gap;
+      });
+    });
+    x.restore();
+    return Math.min(rows.length, 2) * (ph + gap);
+  }
   function starBadge(x, cx, cy, r, bg, l1, l2, ink = '#fff') {
     x.save(); x.translate(cx, cy); x.rotate(-0.18); x.fillStyle = bg; x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 22; x.shadowOffsetY = 8;
     x.beginPath(); const n = 18; for (let i = 0; i <= n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, rr2 = i % 2 ? r * 0.88 : r; x.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } x.fill();
@@ -223,7 +295,7 @@
         drawProduct(x, pi, pcx, 0, W * 0.4, pcy - top - W * 0.16, { bottom: pcy + W * 0.02, shadowCol: 'rgba(80,20,60,.35)' });
         if (off) starBadge(x, W * 0.9, top + W * 0.2, W * 0.07, '#ff3d8b', off + '%', 'ছাড়');
         const py = H - fh - W * 0.235;
-        priceBlock(x, j.p, L, py, { size: W * 0.068, color: '#e8336f', oldColor: '#6b4a5c' });
+        detailBlock(x, j, L, py, { size: W * 0.068, color: '#e8336f', maxW: W * 0.44 });
         pill(x, j.tag || 'অর্ডার করুন →', L, py + W * 0.1, { size: W * 0.028, bg: '#2a1330', color: '#fff', shadow: 'rgba(42,19,48,.35)' });
       } else {
         let y = top + W * 0.14;
@@ -235,7 +307,7 @@
         drawProduct(x, pi, W / 2, 0, W * 0.62, pcy - y - W * 0.06, { bottom: pcy + W * 0.025, shadowCol: 'rgba(80,20,60,.35)' });
         if (off) starBadge(x, W * 0.85, y + W * 0.12, W * 0.085, '#ff3d8b', off + '%', 'ছাড়');
         const ry = pcy + W * 0.085;
-        priceBlock(x, j.p, L, ry, { size: W * 0.07, color: '#e8336f', oldColor: '#6b4a5c' });
+        detailBlock(x, j, L, ry, { size: W * 0.07, color: '#e8336f', oldColor: '#6b4a5c' });
         pill(x, j.tag || 'অর্ডার করুন →', W - L, ry + W * 0.008, { size: W * 0.03, bg: '#2a1330', color: '#fff', align: 'right', shadow: 'rgba(42,19,48,.35)' });
       }
       footer(x, W, H, j, { bg: '#2a1330', color: '#ffe7f1' });
@@ -256,7 +328,7 @@
       y += text(x, j.head, W / 2, y, { size: W * (tall ? 0.066 : 0.056), weight: 800, font: fnt(j.head), color: '#f7e3a8', maxW: W * 0.8, maxLines: 2, align: 'center', lh: 1.1 }).h + W * 0.01;
       if (j.sub && tall) y += text(x, j.sub, W / 2, y, { size: W * 0.032, weight: 500, font: fnt(j.sub), color: '#cdb98a', maxW: W * 0.76, maxLines: 1, align: 'center' }).h + W * 0.01;
       y += nameLine(x, j, W / 2, y, W * 0.76, W * 0.024, '#a89470', 'center') + W * 0.008;
-      priceBlock(x, j.p, W / 2, y, { size: W * 0.064, color: '#f7d77a', align: 'center' });
+      detailBlock(x, j, W / 2, y, { size: W * 0.064, color: '#f7d77a', align: 'center', maxW: W * 0.82 });
       const off = offOf(j.p); if (off) starBadge(x, W * 0.82, pTop + W * 0.06, W * 0.075, '#f7d77a', off + '%', 'ছাড়', '#1a1206');
       x.save(); x.fillStyle = '#cdb98a'; x.font = `600 ${W * 0.024}px ${EN}`; x.textAlign = 'center';
       x.fillText('☎ ' + (j.shop.phone || '') + '   ·   ' + (j.shop.site || ''), W / 2, H - W * 0.075); x.restore();
@@ -277,7 +349,7 @@
       drawProduct(x, pi, W * 0.5, 0, W * 0.6, bottom - y, { bottom, shadowCol: 'rgba(90,0,30,.5)' });
       if (off) starBadge(x, W * 0.83, y + (bottom - y) * 0.3, W * 0.1, '#ffe14d', off + '%', 'ছাড়', '#b0123f');
       const py = H - W * 0.2;
-      priceBlock(x, j.p, L, py, { size: W * 0.085, color: '#b0123f', oldColor: '#5c0a20' });
+      detailBlock(x, j, L, py, { size: W * 0.085, color: '#b0123f', oldColor: '#5c0a20' });
       pill(x, j.tag || 'এখনই অর্ডার', W - L, py + W * 0.02, { size: W * 0.032, bg: '#b0123f', color: '#fff', align: 'right', shadow: 'rgba(0,0,0,.25)' });
       x.save(); x.fillStyle = '#5c0a20'; x.font = `700 ${W * 0.024}px ${EN}`; x.fillText('☎ ' + (j.shop.phone || '') + '  ·  ' + (j.shop.site || ''), L, H - W * 0.04); x.restore();
     },
@@ -297,7 +369,7 @@
       if (j.sub) y += text(x, j.sub, L, y, { size: W * 0.032, weight: 500, font: fnt(j.sub), color: '#7a5a68', maxW: W * 0.86, maxLines: tall > 1.15 ? 2 : 1 }).h;
       y += nameLine(x, j, L, y + 4, W * 0.86, W * 0.024, '#a08090');
       const fh = H * (tall > 1.4 ? 0.055 : 0.075), py = Math.max(y + W * 0.02, H - fh - W * 0.13);
-      priceBlock(x, j.p, L, py, { size: W * 0.066, color: '#e8336f', oldColor: '#7a5a68' });
+      detailBlock(x, j, L, py, { size: W * 0.066, color: '#e8336f', oldColor: '#7a5a68' });
       pill(x, j.tag || 'অর্ডার করুন ♥', W - L, py + 4, { size: W * 0.03, bg: '#e8336f', color: '#fff', align: 'right', shadow: 'rgba(232,51,111,.35)' });
       footer(x, W, H, j, { bg: '#3a1d2c', color: '#ffe7f1' });
     },
@@ -320,7 +392,7 @@
         if (j.sub) y += text(x, j.sub, L, y, { size: W * 0.032, weight: 500, font: fnt(j.sub), color: '#ddd3ff', maxW: W * 0.86, maxLines: 2 }).h;
         y += nameLine(x, j, L, y + 4, W * 0.86, W * 0.024, '#b9a8f0');
         const py = H - W * 0.24;
-        priceBlock(x, j.p, L, py, { size: W * 0.075, color: '#2ee6c1', oldColor: '#ddd3ff' });
+        detailBlock(x, j, L, py, { size: W * 0.075, color: '#2ee6c1', oldColor: '#ddd3ff' });
         pill(x, j.tag || 'অর্ডার করুন', W - L, py + 6, { size: W * 0.03, bg: '#2ee6c1', color: '#1c0d4a', align: 'right' });
       } else {
         await logo(x, L, H * 0.06, W * 0.09);
@@ -329,8 +401,8 @@
         y += text(x, j.head, L, y, { size: W * 0.06, weight: 800, font: fnt(j.head), color: '#fff', maxW: W * 0.37, maxLines: 4, lh: 1.08 }).h + W * 0.015;
         if (j.sub) y += text(x, j.sub, L, y, { size: W * 0.027, weight: 500, font: fnt(j.sub), color: '#ddd3ff', maxW: W * 0.35, maxLines: 3 }).h + W * 0.01;
         nameLine(x, j, L, y, W * 0.35, W * 0.022, '#b9a8f0');
-        priceBlock(x, j.p, L, H * 0.66, { size: W * 0.062, color: '#2ee6c1', oldColor: '#ddd3ff' });
-        pill(x, j.tag || 'অর্ডার করুন', L, H * 0.66 + W * 0.1, { size: W * 0.027, bg: '#2ee6c1', color: '#1c0d4a' });
+        detailBlock(x, j, L, H * 0.62, { size: W * 0.062, color: '#2ee6c1', maxW: W * 0.36 });
+        pill(x, j.tag || 'অর্ডার করুন', L, H * 0.62 + W * 0.15, { size: W * 0.027, bg: '#2ee6c1', color: '#1c0d4a' });
         drawProduct(x, pi, W * 0.7, H * 0.47, W * 0.5, H * 0.66, { reflect: true, reflectBg: '#ffffff', shadowCol: 'rgba(59,29,143,.3)' });
       }
       const off = offOf(j.p); if (off) starBadge(x, W * 0.88, H * 0.1, W * 0.07, '#ff3d8b', off + '%', 'ছাড়');
@@ -351,7 +423,7 @@
       if (j.sub) y += text(x, j.sub, L, y, { size: W * 0.032, weight: 500, font: fnt(j.sub), color: '#cfc4ff', maxW: W * 0.86, maxLines: 1 }).h;
       y += nameLine(x, j, L, y + 4, W * 0.86, W * 0.024, '#a99ee0');
       const py = Math.max(y + W * 0.02, H - W * 0.2);
-      priceBlock(x, j.p, L, py, { size: W * 0.07, color: '#f7c64b', oldColor: '#cfc4ff' });
+      detailBlock(x, j, L, py, { size: W * 0.07, color: '#f7c64b', oldColor: '#cfc4ff' });
       x.save(); const cg = x.createLinearGradient(W * 0.6, 0, W, 0); cg.addColorStop(0, '#ff3d8b'); cg.addColorStop(1, '#8b5cff');
       pill(x, j.tag || 'অর্ডার করুন →', W - L, py + 4, { size: W * 0.03, bg: cg, color: '#fff', align: 'right', shadow: 'rgba(255,61,139,.4)' }); x.restore();
       x.save(); x.fillStyle = 'rgba(255,255,255,.75)'; x.font = `600 ${W * 0.024}px ${EN}`; x.fillText('☎ ' + (j.shop.phone || '') + '  ·  ' + (j.shop.site || ''), L, H - W * 0.045); x.restore();
@@ -371,7 +443,7 @@
       let by = bottom + W * 0.03;
       if (j.sub) by += text(x, j.sub, L, by, { size: W * 0.032, weight: 600, font: fnt(j.sub), color: '#fff', maxW: W * 0.88, maxLines: 1, shadow: 'rgba(0,0,0,.6)' }).h + W * 0.01;
       by += nameLine(x, j, L, by, W * 0.88, W * 0.024, 'rgba(255,255,255,.8)');
-      priceBlock(x, j.p, L, by, { size: W * 0.075, color: '#ffd76a', oldColor: '#fff' });
+      detailBlock(x, j, L, by, { size: W * 0.075, color: '#ffd76a', oldColor: '#fff' });
       pill(x, j.tag || 'অর্ডার করুন →', W - L, by + 6, { size: W * 0.03, bg: '#ff3d8b', color: '#fff', align: 'right', shadow: 'rgba(0,0,0,.35)' });
       x.save(); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = `600 ${W * 0.024}px ${EN}`; x.fillText('☎ ' + (j.shop.phone || '') + '  ·  ' + (j.shop.site || ''), L, H - W * 0.04); x.restore();
     },
@@ -391,5 +463,5 @@
     await PAINT[style](x, W, H, j, pi);
     return canvas;
   }
-  window.PosterEngine = { SIZES, STYLES, render, loadImg, fonts };
+  window.PosterEngine = { SIZES, STYLES, render, loadImg, fonts, cutout };
 })();

@@ -1,5 +1,6 @@
 // Website live chat. Public: POST a message / GET own thread. Admin replies via POST {reply}.
 import { json, getAdmin, logActivity } from './_util.js';
+import { autoReply } from './_chatbot.js';
 const clean = (s, m) => String(s ?? '').replace(/[<>]/g, '').slice(0, m);
 async function load(env) { return JSON.parse(await env.DATA.get('store:chats') || '[]'); }
 export async function onRequestGet({ request, env }) {
@@ -28,5 +29,16 @@ export async function onRequestPost({ request, env }) {
   }
   chats.sort((a, c) => c.t - a.t);
   await env.DATA.put('store:chats', JSON.stringify(chats.slice(0, 500)));
-  return json({ ok: true });
+  if (b.reply) return json({ ok: true });
+  // Auto-reply (AI, or the robot when AI credits are used up). Read the list again so a reply typed meanwhile is kept.
+  let bot = null;
+  try {
+    const c0 = chats.find(x => x.cid === clean(b.cid, 40));
+    const r = c0 && await autoReply(env, request, c0);
+    if (r) {
+      const fresh = await load(env), c = fresh.find(x => x.cid === c0.cid);
+      if (c) { bot = { t: Date.now(), from: 'shop', bot: r.bot, text: clean(r.text, 1200) }; c.msgs.push(bot); c.t = bot.t; await env.DATA.put('store:chats', JSON.stringify(fresh.slice(0, 500))); }
+    }
+  } catch (e) { /* the team still sees the message and can answer by hand */ }
+  return json({ ok: true, reply: bot });
 }

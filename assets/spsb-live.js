@@ -43,6 +43,8 @@
   .spc-m{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff8ef}
   .spc-m div{max-width:80%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.4;background:#fff;color:#3a2416;box-shadow:0 2px 6px #0001;align-self:flex-start;white-space:pre-wrap}
   .spc-m div.me{align-self:flex-end;background:#e83e7a;color:#fff}
+  .spc-m .spc-ty{display:flex;gap:4px;padding:12px 14px}.spc-ty i{width:7px;height:7px;border-radius:50%;background:#c9952b;animation:spcTy 1s infinite}.spc-ty i:nth-child(2){animation-delay:.15s}.spc-ty i:nth-child(3){animation-delay:.3s}
+  @keyframes spcTy{50%{transform:translateY(-5px);opacity:.4}}
   .spc-f{display:flex;gap:6px;padding:10px;border-top:1px solid #f0e2cc}.spc-f input{flex:1;border:1px solid #e6cfa8;border-radius:12px;padding:10px;font:inherit;min-width:0}.spc-f button{border:0;border-radius:12px;background:#e83e7a;color:#fff;padding:0 14px;font-weight:700;cursor:pointer}
   .spc-n{display:flex;gap:6px;padding:8px 10px 0}.spc-n input{flex:1;min-width:0;border:1px solid #e6cfa8;border-radius:10px;padding:8px;font:inherit;font-size:13px}
   @keyframes spcIn{from{opacity:0;transform:scale(.6) translateY(20px)}}
@@ -65,12 +67,16 @@
   btn.onclick = () => {
     open = !open; const w = $('.spc-w'); if (w) { w.remove(); clearInterval(timer); timer = setInterval(load, 60000); return; }
     const c = (() => { try { return JSON.parse(localStorage.getItem('spsCust') || '{}'); } catch (e) { return {}; } })();
-    document.body.insertAdjacentHTML('beforeend', `<div class="spc-w"><div class="spc-h"><span style="font-size:26px">🐾</span><div><b>Smart Pet Shop BD</b><small>সাধারণত কয়েক মিনিটে উত্তর দিই</small></div><button aria-label="Close">✕</button></div><div class="spc-m"></div>
+    document.body.insertAdjacentHTML('beforeend', `<div class="spc-w"><div class="spc-h"><span style="font-size:26px">🐾</span><div><b>Smart Pet Shop BD</b><small>🤖 সাথে সাথে উত্তর · টিমও দেখছে</small></div><button aria-label="Close">✕</button></div><div class="spc-m"></div>
      ${msgs.length ? '' : `<div class="spc-n"><input id="spcN" placeholder="Name / নাম" value="${esc(c.name || '')}"><input id="spcP" placeholder="Phone / ফোন" inputmode="tel" value="${esc(c.phone || '')}"></div>`}
      <div class="spc-f"><input id="spcT" placeholder="Type a message… / লিখুন…"><button id="spcS">➤</button></div></div>`);
     $('.spc-h button').onclick = () => btn.click();
     const sendMsg = async () => { const t = $('#spcT').value.trim(); if (!t) return; $('#spcT').value = ''; msgs.push({ from: 'customer', text: t, t: Date.now() }); draw();
-      const n = $('#spcN'), p = $('#spcP'); await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ cid, text: t, name: n && n.value, phone: p && p.value }) }).catch(() => {}); const nb = $('.spc-n'); if (nb) nb.remove(); };
+      const n = $('#spcN'), p = $('#spcP'), m = $('.spc-m'); if (m) { m.insertAdjacentHTML('beforeend', '<div class="spc-ty"><i></i><i></i><i></i></div>'); m.scrollTop = m.scrollHeight; }
+      const j = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ cid, text: t, name: n && n.value, phone: p && p.value }) }).then(r => r.json()).catch(() => ({}));
+      const nb = $('.spc-n'); if (nb) nb.remove();
+      if (j && j.reply) { msgs.push(j.reply); seen = j.reply.t; localStorage.setItem('spsChatSeen', seen); }
+      draw(); };
     $('#spcS').onclick = sendMsg; $('#spcT').onkeydown = e => { if (e.key === 'Enter') sendMsg(); };
     draw(); load(); clearInterval(timer); timer = setInterval(load, 8000); btn.innerHTML = '✕';
   };

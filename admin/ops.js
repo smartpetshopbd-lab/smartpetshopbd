@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '2.0';
+  const WEB_BUILD = '2.1';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -261,6 +261,8 @@
           <label>দৃশ্য</label><select id="asScene">${SCENES.map(([k, t]) => `<option value="${esc(k)}" ${AS.scene === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
           <label>বিশেষ কিছু বলবেন? (না দিলেও চলবে)</label><input id="asNote" value="${esc(AS.note)}" placeholder="যেমন: শীতের অফার, ফ্রি ডেলিভারি জোর দাও">
           <button class="btn primary wide" id="asGo" style="margin-top:14px">✨ পোস্টার বানাও</button>
+          <button class="btn wide oneclick" id="asOne" style="margin-top:8px">⚡ এক ক্লিকে ৪টা প্রিমিয়াম পোস্টার</button>
+          <p class="muted small" style="margin-top:6px">এক ক্লিকে: AI লেখা + ${ai.on ? 'AI দৃশ্য + ' : ''}৪টা ভিন্ন স্টাইল। কোনো পোস্টারে দাম থাকবে না।</p>
           <p class="muted small" style="margin-top:8px">আজকের ফ্রি AI ক্রেডিট: ${Math.max(0, Math.round(ai.limit - ai.used)).toLocaleString('en-IN')} / ${ai.limit.toLocaleString('en-IN')}</p>
         </div>
       </div>
@@ -280,7 +282,7 @@
       let bg = '';
       if (style === 'scene') { try { const b = await api('ai', { body: { action: 'bg', pid: p.id, prompt: AS.scene } }); bg = b.image; } catch (e) { style = 'aurora'; } }
       const img = imgUrl(p.image).replace(/^\.\.\//, '/');
-      const job = { style, size: AS.size, bg, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', caption: copy ? copy.caption : `🐾 ${pname(p)}\n💰 ৳${p.price}\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
+      const job = { style, size: AS.size, bg, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', feats: copy && copy.feats || [], caption: copy ? copy.caption : `🐾 ${pname(p)}\n✅ ১০০% অরিজিনাল · 🚚 সারা দেশে হোম ডেলিভারি\n💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
         p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', price: +p.price, old: +p.old || 0, image: img }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
       AS.out[i] = { job, url: await renderJob(job) };
     } catch (e) { AS.out[i] = { err: e.message }; }
@@ -306,6 +308,11 @@
         });
       }
     });
+    $('#asOne', v).onclick = e => {
+      keep(); AS.style = 'auto'; AS.n = 4; AS.aiText = true; AS.aiBg = !!AS.ai.on;
+      $$('#asSt button', v).forEach(b => b.classList.toggle('on', b.dataset.as === 'auto')); $('#asN').value = '4'; $('#asAiT').checked = true; if (AS.ai.on) $('#asAiB').checked = true;
+      $('#asGo', v).click();
+    };
     $('#asGo', v).onclick = async e => {
       keep(); if (!AS.pid) return toast('আগে একটা প্রোডাক্ট বেছে নিন');
       const keys = Object.keys(PE().STYLES).filter(k => k !== 'scene');
