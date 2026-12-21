@@ -57,7 +57,7 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, post });
     }
     if (A === 'fb') {
-      if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক পেজ সংযুক্ত করতে পারবেন' }, 403);
+      if (!['owner', 'manager'].includes(u.role)) return json({ ok: false, error: 'শুধু মালিক বা ম্যানেজার পেজ সংযুক্ত করতে পারবেন' }, 403);
       const r = await fbConnect(env, String(b.token || '').trim(), String(b.page || '').trim());
       if (r.exp && r.exp * 1000 < Date.now() + 3 * 864e5) // would stop within days: refuse instead of breaking quietly later
         return json({ ok: false, error: 'এই টোকেনটা অল্প সময়ের (প্রায় ১ ঘণ্টা)। Access Token Debugger-এ "Extend Access Token" চেপে নিচের লম্বা মেয়াদি টোকেনটা বসান।' }, 400);
