@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '3.4';
+  const WEB_BUILD = '3.5';
   const fbExp = x => x === 0 ? '♾️ মেয়াদ: চিরস্থায়ী, আর কখনো টোকেন বসাতে হবে না' : x ? '⏳ মেয়াদ শেষ: ' + new Date(x * 1000).toLocaleString('bn-BD') : 'মেয়াদ: "সংযোগ পরীক্ষা" চাপলে দেখাবে';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
@@ -100,9 +100,9 @@
     const c = document.createElement('canvas'); await PE().render(c, job);
     if (c._freshCut && job.p && job.p.id && !job.p.cut && !savingCut.has(job.p.id + job.p.image)) { savingCut.add(job.p.id + job.p.image); // first AI cut-out of this product: keep it, so next time (and the robot) it is instant
       job.p.cut = 'pending';
-      api('ai', { body: { action: 'cut', pid: job.p.id, png: c._freshCut } }).then(j => { job.p.cut = '/' + j.cut.img; (AS.cuts = AS.cuts || {})[job.p.id] = j.cut; }).catch(() => { job.p.cut = ''; });
+      api('ai', { body: { action: 'cut', pid: job.p.id, png: c._freshCut, v: 2 } }).then(j => { job.p.cut = '/' + j.cut.img; (AS.cuts = AS.cuts || {})[job.p.id] = j.cut; }).catch(() => { job.p.cut = ''; });
     }
-    return c.toDataURL('image/jpeg', 0.92);
+    return c.toDataURL('image/jpeg', 0.95);
   }
   // AI designer: the packaging colour goes to the AI art director, which plans the look and paints a matching photo set
   async function designJob(job, note) {
@@ -327,13 +327,13 @@
       if (AS.aiText) { try { copy = await api('ai', { body: { action: 'copy', pid: p.id, note: AS.note } }); } catch (e) {} }
       let bg = '';
       if (style === 'designer') {
-        const j0 = { size: AS.size, p: { id: p.id, cat: p.cat || '', image: imgUrl(p.image).replace(/^\.\.\//, '/'), cut: (AS.cuts || {})[p.id] && AS.cuts[p.id].src === p.image ? '/' + AS.cuts[p.id].img : '' } };
+        const j0 = { size: AS.size, p: { id: p.id, cat: p.cat || '', image: imgUrl(p.image).replace(/^\.\.\//, '/'), cut: (AS.cuts || {})[p.id] && AS.cuts[p.id].src === p.image && (AS.cuts[p.id].v || 1) >= 2 ? '/' + AS.cuts[p.id].img : '' } };
         if (AS.ai.on) { await designJob(j0, AS.note); AS.ad = AS.ad || []; AS.ad[i] = j0.ad; bg = j0.bg; }
       }
       if (style === 'scene') { try { const b = await api('ai', { body: { action: 'bg', pid: p.id, prompt: AS.scene } }); bg = b.image; } catch (e) { style = 'neon'; } }
       const img = imgUrl(p.image).replace(/^\.\.\//, '/'), cut = (AS.cuts || {})[p.id];
       const job = { style, size: AS.size, bg, ad: style === 'designer' && AS.ad ? AS.ad[i] || {} : undefined, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', feats: copy && copy.feats || [], caption: copy ? copy.caption : `🐾 ${pname(p)}\n✅ ১০০% অরিজিনাল · 🚚 সারা দেশে হোম ডেলিভারি\n💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
-        p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
+        p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image && (cut.v || 1) >= 2 ? '/' + cut.img : '' }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
       AS.out[i] = { job, url: await renderJob(job) };
     } catch (e) { AS.out[i] = { err: e.message }; }
     drawOut(v);

@@ -207,14 +207,15 @@ export async function aiBackground(env, p, prompt) {
 
 /* ---------- product cut-outs (made once by the AI model in a browser, kept as PNG) ---------- */
 export const getCuts = env => J(env, 'ai:cuts', {});
-export async function saveCut(env, pid, src, b64, by = 'browser') {
-  if (!pid || !b64 || b64.length < 500 || b64.length > 8_000_000) return null;
-  { const c0 = (await getCuts(env))[pid]; if (by !== 'server' && c0 && c0.by === 'server' && c0.src === String(src || '').slice(0, 400)) return c0; } // never replace a server-quality cut-out with a browser one
+export const CUT_V = 2; // v2 = HD photo + smooth edges; older (500px) cut-outs are redone
+export async function saveCut(env, pid, src, b64, by = 'browser', v = 1) {
+  if (!pid || !b64 || b64.length < 500 || b64.length > 16_000_000) return null;
+  { const c0 = (await getCuts(env))[pid]; if (by !== 'server' && c0 && c0.by === 'server' && (c0.v || 1) >= v && c0.src === String(src || '').slice(0, 400)) return c0; } // never replace a server-quality cut-out with a browser one
   const name = `cut-${String(pid).replace(/[^a-z0-9-]/gi, '').slice(0, 60)}-${Date.now().toString(36)}.png`;
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   await env.DATA.put('img:images/u/' + name, bin, { metadata: { type: 'image/png' } });
   const cuts = await getCuts(env); const old = cuts[pid];
-  cuts[pid] = { img: 'images/u/' + name, src: String(src || '').slice(0, 400), t: Date.now(), by };
+  cuts[pid] = { img: 'images/u/' + name, src: String(src || '').slice(0, 400), t: Date.now(), by, v: +v || 1 };
   await P(env, 'ai:cuts', cuts);
   if (old && old.img) await env.DATA.delete('img:' + old.img).catch(() => {});
   return cuts[pid];
@@ -287,7 +288,7 @@ export async function buildJob(env, request, cfg, st, { pid, style } = {}) {
   const img = /^https:\/\//.test(p.image) && !p.image.startsWith(origin) ? '/api/img?u=' + encodeURIComponent(p.image) : '/' + String(p.image).replace(/^\//, '');
   const cut = (await getCuts(env))[p.id];
   return { jobId: 'j' + Date.now().toString(36), style: bg || st2 !== 'scene' ? st2 : 'neon', size: cfg.size, bg, design: st2 === 'designer' && !!env.AI, ...copy,
-    p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' },
+    p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image && (cut.v || 1) >= CUT_V ? '/' + cut.img : '' },
     shop: { phone: (S && S.phone) || '', site: new URL(pub).host } };
 }
 

@@ -182,13 +182,13 @@
       try {
         if (!cuts) cuts = (await app.api('ai?cuts=1').catch(() => ({}))).cuts || {};
         const c = prod && cuts[prod.id];
-        if (c && c.src === prod.image && D.photo === app.imgUrl(prod.image)) { D.origPhoto = D.photo; D.photo = '../' + c.img; }
+        if (c && c.src === prod.image && (c.v || 1) >= 2 && D.photo === app.imgUrl(prod.image)) { D.origPhoto = D.photo; D.photo = '../' + c.img; }
         else {
           const src = D.photo.startsWith('data:') ? D.photo : D.photo.replace(/^\.\.\//, '/');
           const art = await window.PosterEngine.productArt({ image: src });
           if (!art || !art.cut) throw new Error('এই ছবির ব্যাকগ্রাউন্ড কাটা গেল না');
           D.origPhoto = D.photo; D.photo = art.c.toDataURL('image/png');
-          if (art.fresh && prod && !D.origPhoto.startsWith('data:')) app.api('ai', { body: { action: 'cut', pid: prod.id, png: art.fresh } }).then(j => { cuts[prod.id] = j.cut; }).catch(() => {});
+          if (art.fresh && prod && !D.origPhoto.startsWith('data:')) app.api('ai', { body: { action: 'cut', pid: prod.id, png: art.fresh, v: 2 } }).then(j => { cuts[prod.id] = j.cut; }).catch(() => {});
         }
         await render(); app.toast('✅ ব্যাকগ্রাউন্ড রিমুভ হয়েছে');
       } catch (er) { app.toast('❌ ' + er.message, 4000); }

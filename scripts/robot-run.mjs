@@ -23,7 +23,8 @@ let image, cut, cutBy, error, style, why;
 if (!plan.job.p.cut) {
   try {
     const { writeFileSync, readFileSync } = await import('node:fs');
-    const url = /^https?:/.test(plan.job.p.image) ? plan.job.p.image : SITE + plan.job.p.image;
+    const img0 = plan.job.p.image.includes('/api/img?u=') ? plan.job.p.image + '&hd=1' : plan.job.p.image; // HD copy of outside photos
+    const url = /^https?:/.test(img0) ? img0 : SITE + img0;
     writeFileSync('/tmp/prod.img', Buffer.from(await (await fetch(url)).arrayBuffer()));
     execSync('pip install -q "rembg[cpu]" pillow && python3 scripts/cut.py /tmp/prod.img /tmp/prod-cut.png', { stdio: 'inherit' });
     cut = 'data:image/png;base64,' + readFileSync('/tmp/prod-cut.png').toString('base64'); cutBy = 'server';
@@ -35,7 +36,7 @@ try {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(SITE + '/assets/poster-render.html?v=5', { waitUntil: 'networkidle' });
+  await page.goto(SITE + '/assets/poster-render.html?v=6', { waitUntil: 'networkidle' });
   if (plan.job.design) { // AI designer: art director + 2 AI scenes -> 2 drafts -> a vision model picks the better one
     try {
       const colors = await page.evaluate(job => window.colorsOf(job), plan.job);

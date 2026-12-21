@@ -1,7 +1,7 @@
 """Product background removal for posters (runs in GitHub Actions).
    python3 scripts/cut.py IN OUT.png            -> one picture
    python3 scripts/cut.py --shop [--max N]      -> cut every in-stock product that has no saved cut-out yet and send it to the shop
-Uses rembg with the BiRefNet model (much cleaner edges than the in-browser model); the PNG is trimmed and kept at <=1200px."""
+Uses rembg with the BiRefNet model (much cleaner edges than the in-browser model); the mask is applied to the HD photo (<=2000px) with a smooth edge."""
 import io, json, os, sys, time, base64, urllib.request
 from PIL import Image
 
@@ -16,23 +16,33 @@ def session():
         _sess = new_session(MODEL)
     return _sess
 
+def smooth_mask(a, scale):
+    """Soft, clean edge: sub-pixel blur, then a smoothstep curve (no stair-steps, no grey haze)."""
+    from PIL import ImageFilter
+    a = a.filter(ImageFilter.GaussianBlur(max(0.6, 0.55 * scale)))
+    lut = []
+    for v in range(256):
+        t = min(1.0, max(0.0, (v / 255 - 0.3) / 0.4)); lut.append(round(255 * t * t * (3 - 2 * t)))
+    return a.point(lut)
+
 def cut_image(im):
     from rembg import remove
     im = im.convert('RGB')
-    k = min(1.0, 1400 / max(im.size))
+    k = min(1.0, 2000 / max(im.size))
     if k < 1: im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-    out = remove(im, session=session(), post_process_mask=True)
-    a = out.getchannel('A')
-    # drop faint haze, keep a smooth edge
-    a = a.point(lambda v: 0 if v < 20 else 255 if v > 235 else int((v - 20) * 255 / 215))
-    out.putalpha(a)
+    elif max(im.size) < 1200:  # small shop photo: enlarge first so the edge is cut at poster size, not stretched later
+        k = 1200 / max(im.size); im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        from PIL import ImageFilter
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.4, percent=55, threshold=2))
+    mask = remove(im, session=session(), only_mask=True, post_process_mask=False).convert('L')
+    if mask.size != im.size: mask = mask.resize(im.size, Image.LANCZOS)
+    a = smooth_mask(mask, max(im.size) / 1024)
+    out = im.copy(); out.putalpha(a)
     box = a.point(lambda v: 255 if v > 24 else 0).getbbox()
     if not box: return None
     out = out.crop(box)
     area = sum(a.crop(box).histogram()[129:])
     if area < 0.03 * im.width * im.height: return None  # nearly empty: model found nothing
-    k = min(1.0, 1200 / max(out.size))
-    if k < 1: out = out.resize((round(out.width * k), round(out.height * k)), Image.LANCZOS)
     return out
 
 def png_b64(im):
