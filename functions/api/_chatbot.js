@@ -1,7 +1,7 @@
 // Website chat auto-reply. AI (Cloudflare Workers AI) answers first; when AI is off or today's free
 // credits are nearly used up, the "robot" answers from built-in rules + the owner's own Q&A list
 // (admin → AI প্রশিক্ষণ, stored in KV ai:train).
-import { siteData, addUse, getUse, AI_DAILY, PUBLIC } from './_robot.js';
+import { siteData, addUse, getUse, AI_DAILY, PUBLIC, aiOut } from './_robot.js';
 
 const J = async (env, k, d) => { try { return JSON.parse(await env.DATA.get(k) || 'null') ?? d; } catch (e) { return d; } };
 export const TRAIN_DEF = {
@@ -81,7 +81,7 @@ export function robotReply(text, S, products, train) {
 }
 
 /* ---------------- AI ---------------- */
-const CHAT_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.1-8b-instruct-fp8-fast'];
+const CHAT_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
 async function aiReply(env, c, S, products, train) {
   const last = c.msgs.slice(-8);
   const lastText = last.filter(m => m.from === 'customer').slice(-2).map(m => m.text).join(' ');
@@ -98,7 +98,7 @@ ${train.extra ? 'MORE FROM THE OWNER:\n' + String(train.extra).slice(0, 1500) + 
   for (const m of CHAT_MODELS) {
     try {
       const r = await env.AI.run(m, { messages, max_tokens: 260, temperature: 0.4 });
-      const out = String(typeof r.response === 'string' ? r.response : '').trim();
+      const out = String(aiOut(r) || '').replace(/^"|"$/g, '').trim();
       const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 900) * 31371 + (u.completion_tokens || 120) * 50560) / 1e6, 'chat');
       if (out.length > 1) return out.slice(0, 900);
     } catch (e) { /* next model */ }

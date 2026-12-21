@@ -3,12 +3,12 @@
 // Facts only come from Wikipedia articles and every post keeps its source links. The AI never invents facts:
 // quotes it uses must really appear in the source text, and a second model checks the finished post against it.
 // Storage: D1 (binding DB) for posts, log and used topics; KV only for the settings.
-import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC } from './_robot.js';
+import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut } from './_robot.js';
 
 export const CCFG_DEF = { on: false, perDay: 2, times: ['12:30', '20:00', '22:00'], fb: true, kinds: ['day', 'story', 'myth', 'science', 'fun', 'animal'] };
 const UA = { 'user-agent': 'SmartPetShopBD-ContentStudio/1.0 (https://smartpetshopbd.pages.dev; contact via site)' };
-const WRITE_MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
-const CHECK_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
+const WRITE_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
+const CHECK_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/google/gemma-4-26b-a4b-it'];
 const IMG = '@cf/black-forest-labs/flux-1-schnell';
 
 // International / well-known days about cats and animals (fixed dates only, so the post goes out on the right day).
@@ -113,7 +113,7 @@ function parseJson(out) { const s = typeof out === 'string' ? out : JSON.stringi
 async function runText(env, model, messages, max = 1400, temperature = 0.7) {
   const r = await env.AI.run(model, { messages, max_tokens: max, temperature });
   const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 3000) * 31371 + (u.completion_tokens || 900) * 50560) / 1e6, 'text');
-  return r.response;
+  return aiOut(r);
 }
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export async function writePost(env, topic, src) {
@@ -149,7 +149,7 @@ Give 3 to 5 facts.`;
         hashtags: (Array.isArray(js.hashtags) ? js.hashtags : []).map(h => '#' + String(h).replace(/^#/, '').replace(/\s+/g, '')).slice(0, 6), facts, img: String(js.img || '').slice(0, 600) };
       if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return last;
       errs.push(m.split('/').pop() + ': ' + facts.filter(f => f.ok).length + '/' + facts.length + ' quotes matched');
-    } catch (e) { errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 120)); }
+    } catch (e) { errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 220)); }
   }
   if (last && last.facts.filter(f => f.ok).length >= 2) return last;
   return { fail: errs.join(' · ') || 'no usable answer' };

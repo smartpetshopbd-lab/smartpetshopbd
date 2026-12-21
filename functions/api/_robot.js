@@ -12,7 +12,10 @@ export const OLD_STYLE = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel:
 const fixStyles = a => [...new Set((a || []).map(s => OLD_STYLE[s] || s).filter(s => STYLE_KEYS.includes(s)))];
 export const CFG_DEF = { on: true, perDay: 4, times: ['10:00', '13:30', '17:00', '20:30'], site: true, fb: true, aiText: true, aiBg: true, designer: true,
   styles: STYLE_KEYS.slice(), size: 'portrait', exclude: [], pin: [] };
-const TEXT_MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fp8-fast'];
+// gemma-3-12b was retired by Cloudflare on 2026-05-30; Gemma 4 writes the best Bangla of the current models
+export const TEXT_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
+// newer models answer in the OpenAI format (choices[0].message.content) instead of { response }
+export const aiOut = r => { const v = r && (r.response ?? (r.choices && r.choices[0] && (r.choices[0].message ? r.choices[0].message.content : r.choices[0].text)) ?? r.output_text ?? r.result); return typeof v === 'string' ? v : JSON.stringify(v ?? ''); };
 const IMG_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const IMG_PRO = '@cf/black-forest-labs/flux-2-klein-4b'; // FLUX.2 [klein]: far more realistic light and materials, still cheap (about 150 neurons a picture)
 const JUDGE_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
@@ -178,7 +181,7 @@ Return JSON with keys:
   for (const m of TEXT_MODELS) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 350, temperature: 0.8 });
-      const out = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      const out = aiOut(r);
       const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 450) * 31371 + (u.completion_tokens || 250) * 50560) / 1e6, 'text');
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       if (!js.head) continue;
@@ -349,7 +352,7 @@ Return JSON: {"layout": "stage" | "split" | "hero", "mood": "light" | "deep" | "
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 400, temperature: 0.9 });
       const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 500) * 31371 + (u.completion_tokens || 250) * 50560) / 1e6, 'text');
-      const out = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      const out = aiOut(r);
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       const scenes = (Array.isArray(js.scenes) ? js.scenes : []).map(x => String(x).replace(/[^\w ,.'&-]/g, ' ').trim().slice(0, 260)).filter(x => x.length > 12).slice(0, n);
       if (!scenes.length) continue;
@@ -408,7 +411,7 @@ export async function judgeDrafts(env, previews) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'user', content }], max_tokens: 160, temperature: 0.2 });
       const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 3000) * 24545 + (u.completion_tokens || 80) * 77273) / 1e6, 'text');
-      const out = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      const out = aiOut(r);
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       let best = Number.isInteger(js.best) ? js.best : -1;
       if (Array.isArray(js.scores) && js.scores.length === imgs.length && best < 0) best = js.scores.indexOf(Math.max(...js.scores.map(Number)));
