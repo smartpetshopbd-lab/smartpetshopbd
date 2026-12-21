@@ -198,7 +198,7 @@ function setStatus(o, s) {
 }
 async function quickStatus(id, s, btn) {
   busy(btn, true);
-  try { const o = await updateOrder(id, o => setStatus(o, s), `অর্ডার ${id}: ${STATUS[s]}`); toast(s === 'delivered' ? '📦 ডেলিভারি সম্পন্ন হিসেবে রাখা হলো' : '✅ ' + STATUS[s]); go(ST.cur); if (s === 'confirmed') setTimeout(() => confirmMsg(o), 350); }
+  try { const o = await updateOrder(id, o => setStatus(o, s), `অর্ডার ${id}: ${STATUS[s]}`); toast(s === 'delivered' ? '📦 ডেলিভারি সম্পন্ন হিসেবে রাখা হলো' : '✅ ' + STATUS[s]); go(ST.cur); if (s === 'confirmed') setTimeout(() => confirmMsg(o), 350); if (s === 'delivered' && window.SPSBClock) SPSBClock.confetti(); }
   catch (e) { toast('❌ ' + e.message); busy(btn, false); }
 }
 const orderAddr = o => [o.addr, o.upz, o.dist].filter(Boolean).join(', ');
@@ -956,6 +956,8 @@ VIEWS.themes = () => {
   <div class="card"><h3>⚙️ আরও</h3>
    <div class="setrow"><div class="grow"><b>সময় দেখে অটো ডার্ক/লাইট</b><small>সন্ধ্যা ৭টা থেকে সকাল ৭টা ডার্ক, দিনে লাইট (বাছাই করা থিমের জোড়া)</small></div>${sw('thAuto', L.auto)}</div>
    <div class="setrow"><div class="grow"><b>কমপ্যাক্ট লেআউট</b><small>এক স্ক্রিনে বেশি তথ্য, ছোট ফাঁকা জায়গা</small></div>${sw('thDense', L.dense)}</div>
+   <div class="setrow"><div class="grow"><b>🕒 ভাসমান ঘড়ি</b><small>বাংলাদেশের সঠিক সময় (সার্ভারের সাথে মেলানো), টেনে যেকোনো জায়গায় রাখা যায়, চাপলে তারিখ ও বঙ্গাব্দ</small></div>${sw('thClock', !window.SPSBClock || SPSBClock.isOn())}</div>
+   <div class="setrow"><div class="grow"><b>🙈 প্রাইভেসি মোড</b><small>সব টাকার অঙ্ক ঝাপসা থাকবে (কাউকে ফোন দেখানোর সময় কাজে লাগে)</small></div>${sw('thPriv', document.documentElement.classList.contains('privacy'))}</div>
    <div class="setrow"><div class="grow"><b>কম্পন (Haptic)</b><small>বাটন চাপলে ফোন হালকা কাঁপবে</small></div>${sw('thHap', localStorage.getItem('spsb_haptic') !== '0')}</div>
    <div class="setrow"><div class="grow"><b>অ্যানিমেশন কম</b><small>পুরনো ফোনে দ্রুত চলবে</small></div>${sw('thCalm', localStorage.getItem('spsb_calm') === '1')}</div></div>`;
 };
@@ -965,6 +967,8 @@ MOUNT.themes = () => {
   v.querySelectorAll('[data-th]').forEach(b => b.onclick = () => set({ theme: b.dataset.th, auto: false }));
   v.querySelectorAll('[data-seg]').forEach(g => g.onclick = e => { const b = e.target.closest('[data-v]'); if (b) set({ [g.dataset.seg]: b.dataset.v }); });
   $('#thAuto').onchange = e => set({ auto: e.target.checked });
+  $('#thClock').onchange = e => window.SPSBClock && SPSBClock.show(e.target.checked);
+  $('#thPriv').onchange = e => window.SPSBClock && SPSBClock.privacy(e.target.checked);
   $('#thDense').onchange = e => set({ dense: e.target.checked });
   $('#thHap').onchange = e => { localStorage.setItem('spsb_haptic', e.target.checked ? '1' : '0'); haptic(20); };
   $('#thCalm').onchange = e => { localStorage.setItem('spsb_calm', e.target.checked ? '1' : '0'); document.body.classList.toggle('calm', e.target.checked); };
