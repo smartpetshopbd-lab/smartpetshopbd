@@ -82,7 +82,7 @@
   const start = () => { walk(document.body); mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS }); };
   // hand-made translations first, then what the server's AI already translated
   Promise.all([
-    fetch('/admin/i18n-en.json?v=1').then(r => r.json()).catch(() => ({})),
+    fetch('/admin/i18n-en.json?v=2').then(r => r.json()).catch(() => ({})),
     fetch('/api/i18n').then(r => r.json()).then(j => j.map || {}).catch(() => ({})),
   ]).then(([hand, ai]) => { saveAI(ai); DICT = Object.assign({}, DICT, ai, hand); if (document.body) walk(document.body); askAI(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

@@ -2,7 +2,11 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '3.0';
+  // how long the Facebook connection lasts (0 = for good)
+  const fbLifeNote = L => !L ? '' : !L.valid ? `<div class="note warn">⚠️ ফেসবুক সংযোগ কাজ করছে না। নিচে "নতুন টোকেন বসান" থেকে আবার সংযুক্ত করুন।</div>`
+    : L.exp === 0 ? `<div class="note ok">♾️ স্থায়ী সংযোগ: কখনো শেষ হবে না, আর কিছু করতে হবে না।</div>`
+    : `<div class="note warn">⏳ সংযোগের মেয়াদ ${new Date(L.exp).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} পর্যন্ত। স্থায়ী করতে একবার লম্বা মেয়াদি টোকেন বসান।</div>`;
+  const WEB_BUILD = '3.1';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -178,7 +182,7 @@
         <div class="row" style="margin-top:14px"><button class="btn primary" id="rbSave">💾 সেটিং সেভ</button><button class="btn teal" id="rbNow">⚡ এখনই একটা পোস্ট বানাও</button></div>
       </div>
       <div class="card"><h3>📘 ফেসবুক পেজ সংযোগ</h3>
-        ${R.fb.connected ? `<div class="note info">✅ সংযুক্ত: <b>${esc(R.fb.name)}</b> (ID ${esc(R.fb.page)}) · ${ago(R.fb.t)}</div><div class="row"><button class="btn" id="fbTest">🔎 সংযোগ পরীক্ষা</button><button class="btn danger" id="fbClear">সংযোগ মুছুন</button></div>`
+        ${R.fb.connected ? `<div class="note info">✅ সংযুক্ত: <b>${esc(R.fb.name)}</b> (ID ${esc(R.fb.page)}) · ${ago(R.fb.t)}</div>${fbLifeNote(R.fb.life)}<div class="row"><button class="btn" id="fbTest">🔎 সংযোগ পরীক্ষা</button><button class="btn danger" id="fbClear">সংযোগ মুছুন</button></div>`
           : `<p class="muted small">রোবট যাতে পেজে নিজে পোস্ট করতে পারে, একবার পেজের "Access Token" বসাতে হবে। কীভাবে পাবেন নিচে লেখা আছে, অথবা Claude-কে বললে আপনার কম্পিউটারের Chrome থেকে করে দেবে।</p>`}
         <details style="margin-top:10px" ${R.fb.connected ? '' : 'open'}><summary style="cursor:pointer;font-weight:700">${R.fb.connected ? '🔁 নতুন টোকেন বসান' : '🔑 টোকেন বসান'}</summary>
           <label>Page Access Token (অথবা User token)</label><textarea id="fbTok" placeholder="EAAG…" style="min-height:70px"></textarea>
@@ -228,7 +232,7 @@
       busy(e.target, true);
       try { const j = await api('robot', { body: { action: 'fb', token, page: $('#fbPage').value.trim() } }); toast('✅ সংযুক্ত: ' + j.name, 4000); go('robot'); } catch (er) { toast('❌ ' + er.message, 5000); busy(e.target, false); }
     };
-    const ft = $('#fbTest', v); if (ft) ft.onclick = async e => { busy(e.target, true); try { const j = await api('robot', { body: { action: 'fbtest' } }); toast(`✅ ঠিক আছে: ${j.name}${j.fans ? ' · ' + j.fans + ' ফলোয়ার' : ''}`, 4000); } catch (er) { toast('❌ ' + er.message, 5000); } busy(e.target, false); };
+    const ft = $('#fbTest', v); if (ft) ft.onclick = async e => { busy(e.target, true); try { const j = await api('robot', { body: { action: 'fbtest' } }); toast(`✅ ঠিক আছে: ${j.name}${j.fans ? ' · ' + j.fans + ' ফলোয়ার' : ''}${j.life ? (j.life.exp === 0 ? ' · ♾️ স্থায়ী' : ' · ⏳ মেয়াদ আছে') : ''}`, 5000); go('robot'); } catch (er) { toast('❌ ' + er.message, 5000); } busy(e.target, false); };
     const fc = $('#fbClear', v); if (fc) fc.onclick = async () => { if (!confirm('ফেসবুক সংযোগ মুছে ফেলবেন?')) return; await api('robot', { body: { action: 'fbclear' } }); go('robot'); };
     v.addEventListener('click', async e => {
       const qp = e.target.closest('[data-qp]');

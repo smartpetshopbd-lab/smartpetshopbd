@@ -10,12 +10,29 @@ export async function onRequestGet({ request, env }) {
   const [cfg, st, posts, fb, use] = await Promise.all([getCfg(env), getState(env), getPosts(env), getFb(env), getUse(env)]);
   const products = await siteData(env, request, 'products.json');
   trackStock(st, Array.isArray(products) ? products : []); await saveState(env, st);
+  if (fb && fb.token && (!fb.lifeT || Date.now() - fb.lifeT > 12 * 3600e3)) { const life = await fbLife(fb.token); if (life) { fb.life = life; fb.lifeT = Date.now(); await env.DATA.put('sys:fb', JSON.stringify(fb)); } }
   return json({ ok: true, cfg, slots: slotsOf(cfg), done: st.done, next: nextSlot(cfg, st), claim: st.claim ? { slot: st.claim.slot, t: st.claim.t } : null,
     last: st.last, fresh: st.fresh, posts: posts.slice(0, 60),
-    fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t } : { connected: false },
+    fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t, life: fb.life || null } : { connected: false },
     ai: { on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY } });
 }
 
+// How long a token lives: Facebook's debug_token. expires 0 = never (a page token made from a long-lived user token).
+async function fbLife(token) {
+  try {
+    const j = await fetch(`${GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(token)}`).then(r => r.json());
+    const d = j.data || {}; return { valid: !!d.is_valid, exp: d.is_valid ? (+d.expires_at || 0) * 1000 : -1, type: d.type || '' };
+  } catch (e) { return null; }
+}
+// A short-lived user token becomes a 60-day one when the app's id + secret are set (FB_APP_ID / FB_APP_SECRET);
+// a page token taken from that never expires, so the page stays connected for good.
+async function longLived(env, token) {
+  if (!env.FB_APP_ID || !env.FB_APP_SECRET) return token;
+  try {
+    const j = await fetch(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${env.FB_APP_ID}&client_secret=${encodeURIComponent(env.FB_APP_SECRET)}&fb_exchange_token=${encodeURIComponent(token)}`).then(r => r.json());
+    return j.access_token || token;
+  } catch (e) { return token; }
+}
 async function fbConnect(token, pageId) {
   // Accepts a Page token or a user token (then picks the page from /me/accounts).
   const get = async p => { const r = await fetch(GRAPH + p + (p.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token)); return r.json(); };
@@ -55,15 +72,17 @@ export async function onRequestPost({ request, env }) {
     }
     if (A === 'fb') {
       if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক পেজ সংযুক্ত করতে পারবেন' }, 403);
-      const r = await fbConnect(String(b.token || '').trim(), String(b.page || '').trim());
-      await env.DATA.put('sys:fb', JSON.stringify({ ...r, t: Date.now(), by: u.email }));
+      const r = await fbConnect(await longLived(env, String(b.token || '').trim()), String(b.page || '').trim());
+      const life = await fbLife(r.token);
+      await env.DATA.put('sys:fb', JSON.stringify({ ...r, t: Date.now(), by: u.email, life, lifeT: Date.now() }));
       await logActivity(env, u.email, 'Facebook পেজ সংযুক্ত: ' + r.name, 'robot');
-      return json({ ok: true, page: r.page, name: r.name });
+      return json({ ok: true, page: r.page, name: r.name, life });
     }
     if (A === 'fbtest') {
       const fb = await getFb(env); if (!fb) return json({ ok: false, error: 'পেজ সংযুক্ত নেই' });
       const j = await fetch(`${GRAPH}/${fb.page}?fields=id,name,fan_count&access_token=${encodeURIComponent(fb.token)}`).then(r => r.json());
-      return j.id ? json({ ok: true, name: j.name, fans: j.fan_count }) : json({ ok: false, error: (j.error && j.error.message) || 'কাজ করছে না' });
+      const life = await fbLife(fb.token); if (life) { fb.life = life; fb.lifeT = Date.now(); await env.DATA.put('sys:fb', JSON.stringify(fb)); }
+      return j.id ? json({ ok: true, name: j.name, fans: j.fan_count, life }) : json({ ok: false, error: (j.error && j.error.message) || 'কাজ করছে না' });
     }
     if (A === 'fbclear') {
       if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক' }, 403);
