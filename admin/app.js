@@ -408,6 +408,7 @@ VIEWS.dashboard = async () => {
   return `<div class="hero"><span class="paw">🐾</span><h1>${hi}, ${esc((ST.user.name || '').split(' ')[0] || 'বস')} 👋</h1>
    <p>আজ ${td.length}টা অর্ডার এসেছে, কনফার্ম করার বাকি ${cnt('new')}টা। সাইটে আজ ${t.visitors || 0} জন ভিজিটর।</p>
    <div class="qa"><button class="btn primary" id="dNew">＋ নতুন অর্ডার</button><button class="btn" data-go="orders">🛒 অর্ডার দেখুন</button><button class="btn" data-go="studio">🎨 পোস্টার বানান</button><button class="btn" data-go="products">📦 দাম/স্টক</button></div></div>
+  <div id="dSetup"></div>
   <div class="grid g4">
    ${stat('🛍️', td.length, 'আজকের অর্ডার', 'var(--blue)')}
    ${stat('💰', td.reduce((a, o) => a + (o.status === 'rejected' ? 0 : o.total), 0), 'আজকের বিক্রি', 'var(--gold)', '৳')}
@@ -433,7 +434,28 @@ VIEWS.dashboard = async () => {
   </div>
   <div class="card"><h3>✨ সব সেকশন</h3>${tilesHTML()}</div>`;
 };
-MOUNT.dashboard = v => { $('#dNew', v).onclick = newOrderModal; $('#dInstall', v).onclick = installApp; };
+MOUNT.dashboard = v => { $('#dNew', v).onclick = newOrderModal; $('#dInstall', v).onclick = installApp; setupCard(); };
+// "Shop setup" checklist: shows what is still not connected, with one tap to the right place. Hides itself when all is done.
+async function setupCard() {
+  const box = $('#dSetup'); if (!box) return;
+  if (+localStorage.spsb_setup_hide > Date.now()) return;
+  const [h, rb] = await Promise.all([ST.health ? Promise.resolve(ST.health) : api('health').then(x => ST.health = x).catch(() => ({})), api('robot').catch(() => null)]);
+  const S = ST.settings || {};
+  const items = [
+    ['📘', 'ফেসবুক পেজ সংযুক্ত', !!(rb && rb.fb && rb.fb.connected), 'robot', 'পোস্টার আর কনটেন্ট পেজে যাওয়ার জন্য'],
+    ['🚚', 'Steadfast কুরিয়ার', !!h.steadfast, 'steadfast', 'এক চাপে পার্সেল বুকিং ও ট্র্যাকিং'],
+    ['📱', 'কাস্টমার SMS', !!h.sms, 'settings#smsCard', 'অর্ডার কনফার্ম হলে অটো মেসেজ'],
+    ['💳', 'bKash নম্বর', !!S.bkash_number, 'settings', 'কাস্টমার অগ্রিম পেমেন্ট পাঠাবে'],
+    ['💬', 'Messenger লিংক', !!S.messenger, 'settings', 'সাইটের Messenger বাটনের জন্য'],
+    ['🛡️', 'অর্ডারের স্থায়ী ব্যাকআপ', !!h.db, '', 'প্রতিটা অর্ডারের কপি আলাদা ডেটাবেসে'],
+    ['📰', 'কনটেন্ট স্টুডিও অটো পোস্ট', !!h.contentOn, 'content', 'ড্রাফট দেখে পছন্দ হলে চালু করুন']];
+  const done = items.filter(x => x[2]).length; if (done === items.length) return;
+  box.innerHTML = `<div class="card setup"><h3>🧭 শপ সেটআপ <span class="r">${done}/${items.length} সম্পূর্ণ <button class="btn sm ghost" id="suHide" title="৩ দিনের জন্য লুকান">✕</button></span></h3>
+   <div class="su-bar"><i style="width:${Math.round(done / items.length * 100)}%"></i></div>
+   <div class="su-list">${items.map(([ic, t, ok, to, sub]) => `<${to && !ok ? 'button' : 'div'} class="su-i ${ok ? 'ok' : ''}" ${to && !ok ? `data-su="${to}"` : ''}><span class="su-ic">${ok ? '✅' : ic}</span><span class="grow"><b>${t}</b><small>${ok ? 'চালু আছে' : sub}</small></span>${to && !ok ? '<span class="su-go">সেট করুন →</span>' : ''}</${to && !ok ? 'button' : 'div'}>`).join('')}</div></div>`;
+  $('#suHide', box).onclick = () => { localStorage.spsb_setup_hide = Date.now() + 3 * 864e5; box.innerHTML = ''; };
+  box.onclick = e => { const b = e.target.closest('[data-su]'); if (!b) return; const [sec, anchor] = b.dataset.su.split('#'); go(sec); if (anchor) setTimeout(() => { const k = document.getElementById(anchor); k && k.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 500); };
+}
 
 VIEWS.orders = async () => { await loadOrders();
   const sum = f => ST.orders.filter(f).reduce((a, o) => a + (o.total || 0), 0), cnt = s => ST.orders.filter(o => o.status === s).length;
@@ -517,13 +539,20 @@ MOUNT.profit = v => {
 VIEWS.steadfast = async () => {
   await loadOrders(); const h = ST.health || (ST.health = await api('health').catch(() => ({})));
   const sent = ST.orders.filter(o => o.courier), ready = ST.orders.filter(o => !o.courier && o.status === 'confirmed');
-  return `${h.steadfast ? '<div class="note info">✅ Steadfast সংযুক্ত আছে।</div>' : `<div class="note">⚠️ <b>Steadfast এখনো সংযুক্ত নয়।</b> Steadfast প্যানেল → API সেকশন থেকে API Key আর Secret Key নিয়ে Cloudflare Pages → smartpetshopbd → Settings → Variables and secrets-এ <code>STEADFAST_API_KEY</code> আর <code>STEADFAST_SECRET_KEY</code> নামে বসাতে হবে। চাইলে আমি (Claude) ধাপে ধাপে করে দেব।</div>`}
+  const own = ST.user && ['owner', 'manager'].includes(ST.user.role);
+  const keyForm = `<div class="fields" style="margin-top:10px"><div><label>API Key</label><input id="sfK" type="password" autocomplete="off" placeholder="Steadfast API Key"></div><div><label>Secret Key</label><input id="sfS" type="password" autocomplete="off" placeholder="Steadfast Secret Key"></div></div>
+   <div class="row" style="margin-top:10px">${own ? '<button class="btn primary" id="sfSave">🔗 সংযুক্ত করুন</button>' : '<span class="muted small">শুধু মালিক/ম্যানেজার বসাতে পারবেন</span>'}<a class="btn" href="https://steadfast.com.bd/login" target="_blank">Steadfast প্যানেল খুলুন ↗</a></div>`;
+  return `${h.steadfast ? `<details class="note info"><summary>✅ Steadfast সংযুক্ত আছে। <span class="muted small">(key বদলাতে চাপুন)</span></summary>${keyForm}</details>` : `<div class="card" style="border:1px solid rgba(var(--prgb),.35)"><h3>🔗 Steadfast সংযুক্ত করুন <span class="r tag">২ মিনিটের কাজ</span></h3>
+   <ol class="muted small" style="margin:0 0 4px 18px;line-height:1.8"><li>নিচের বাটন দিয়ে Steadfast প্যানেলে লগইন করুন</li><li>বাম মেনু থেকে <b>API</b> সেকশনে যান, <b>API Key</b> আর <b>Secret Key</b> কপি করুন</li><li>এখানে দুটো বসিয়ে "সংযুক্ত করুন" চাপুন। key ঠিক কিনা সাথে সাথে পরীক্ষা হবে, key সার্ভারে গোপন থাকে</li></ol>${keyForm}</div>`}
   <div class="grid g3">${stat('📦', ready.length, 'পাঠানোর জন্য রেডি', 'var(--gold)')}${stat('🚚', sent.filter(o => o.status === 'shipped').length, 'পথে আছে', 'var(--vio)')}${stat('✅', sent.filter(o => o.status === 'delivered').length, 'ডেলিভারি হয়েছে', 'var(--teal)')}</div>
   <div class="row" style="margin-bottom:14px"><button class="btn teal" id="sfBal">💳 ব্যালেন্স দেখুন</button><button class="btn" id="sfSync">🔄 সব স্ট্যাটাস আপডেট</button><a class="btn" href="https://steadfast.com.bd/login" target="_blank">Steadfast প্যানেল ↗</a></div>
   <div class="grid g2"><div class="card"><h3>📦 পাঠানোর জন্য রেডি (কনফার্ম)</h3><div class="list">${ready.map(o => `<div class="li"><div class="grow"><b>${esc(o.name || o.id)}</b><small>${esc(o.id)} · ${money(o.total)} · ${esc((o.addr || '').slice(0, 40))}</small></div><button class="btn sm teal" data-sf="${esc(o.id)}">পাঠান</button></div>`).join('') || empty('📭', 'কনফার্ম করা অর্ডার নেই')}</div></div>
   <div class="card"><h3>🚚 পাঠানো পার্সেল</h3><div class="list">${sent.map(o => `<div class="li"><div class="grow"><b>${esc(o.name || o.id)}</b><small>CID ${esc(o.courier.cid || '-')} · ${esc(o.courier.tracking || '')}</small></div><span class="tag">${esc(o.courier.status || '')}</span>${o.courier.tracking ? `<a class="btn sm" target="_blank" href="https://steadfast.com.bd/t/${esc(o.courier.tracking)}">ট্র্যাক</a>` : ''}</div>`).join('') || empty('🚚', 'এখনো কিছু পাঠানো হয়নি')}</div></div></div>`;
 };
 MOUNT.steadfast = v => {
+  const sv = $('#sfSave', v); if (sv) sv.onclick = async e => { busy(e.target, true);
+    try { const j = await api('steadfast', { body: { action: 'save', key: $('#sfK', v).value, secret: $('#sfS', v).value } }); toast(j.ready ? '✅ Steadfast সংযুক্ত হলো' + (j.balance != null ? ' · ব্যালেন্স ' + money(j.balance) : '') : 'Steadfast key মুছে ফেলা হলো', 5000); ST.health = null; go('steadfast'); }
+    catch (er) { toast('❌ ' + er.message, 7000); busy(e.target, false); } };
   v.addEventListener('click', e => { const b = e.target.closest('[data-sf]'); if (b) sendSteadfast(ST.orders.find(o => o.id === b.dataset.sf), b); });
   $('#sfBal').onclick = async e => { busy(e.target, true); try { const j = await api('steadfast', { body: { action: 'balance' } }); toast('💳 ব্যালেন্স: ' + money(j.data.current_balance)); } catch (er) { toast('❌ ' + er.message); } busy(e.target, false); };
   $('#sfSync').onclick = async e => {

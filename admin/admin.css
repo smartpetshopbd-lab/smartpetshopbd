@@ -551,3 +551,14 @@ html[data-theme=light] .fclock{background:linear-gradient(135deg,rgba(255,255,25
 html.privacy .price,html.privacy .num,html.privacy .money,html.privacy [data-money]{filter:blur(9px);transition:filter .3s}
 html.privacy .price:hover,html.privacy .num:hover{filter:blur(4px)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:9999}
+
+/* shop setup checklist (dashboard) */
+.setup .su-bar{height:6px;border-radius:9px;background:rgba(127,127,127,.18);overflow:hidden;margin:2px 0 12px}
+.setup .su-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--teal),var(--vio));transition:width .6s}
+.setup .su-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.setup .su-i{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.14);text-align:left;color:inherit;font:inherit;cursor:default}
+.setup button.su-i{cursor:pointer;transition:transform .15s,border-color .15s}
+.setup button.su-i:hover{transform:translateY(-1px);border-color:rgba(var(--prgb),.5)}
+.setup .su-i.ok{opacity:.62}
+.setup .su-i b{display:block;font-size:.9rem}.setup .su-i small{display:block;opacity:.7;font-size:.75rem}
+.setup .su-ic{font-size:1.25rem}.setup .su-go{font-size:.75rem;color:var(--pink);white-space:nowrap;font-weight:700}
