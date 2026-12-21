@@ -137,7 +137,7 @@ Return JSON:
  "facts": [{"bn": "a key fact used in the post, in Bangla", "quote": "the exact English sentence or phrase from the SOURCE that proves it (copied word for word)"}],
  "img": "an English prompt for a cinematic, photorealistic, emotional illustration of the story's main scene (no text, no letters, no logos)"}
 Give 3 to 5 facts.`;
-  let last = null;
+  let last = null; const errs = [];
   for (const m of WRITE_MODELS) {
     try {
       const js = parseJson(await runText(env, m, [{ role: 'system', content: sys }, { role: 'user', content: user }]));
@@ -148,9 +148,11 @@ Give 3 to 5 facts.`;
       last = { model: m, title: String(js.title).replace(/["“”]/g, '').slice(0, 48), kicker: String(js.kicker || KIND_BN[topic.kind]).slice(0, 22), post: String(js.post).trim().slice(0, 3000),
         hashtags: (Array.isArray(js.hashtags) ? js.hashtags : []).map(h => '#' + String(h).replace(/^#/, '').replace(/\s+/g, '')).slice(0, 6), facts, img: String(js.img || '').slice(0, 600) };
       if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return last;
-    } catch (e) { /* next model */ }
+      errs.push(m.split('/').pop() + ': ' + facts.filter(f => f.ok).length + '/' + facts.length + ' quotes matched');
+    } catch (e) { errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 120)); }
   }
-  return last && last.facts.filter(f => f.ok).length >= 2 ? last : null;
+  if (last && last.facts.filter(f => f.ok).length >= 2) return last;
+  return { fail: errs.join(' · ') || 'no usable answer' };
 }
 // a second model reads the post next to the source and lists anything that is not supported
 export async function checkPost(env, w, src) {
@@ -197,11 +199,11 @@ export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
     if (!topic) { await log(env, id, '⚠️', 'নতুন কোনো বিষয় পাওয়া গেল না'); throw new Error('নতুন বিষয় পাওয়া যায়নি'); }
     await markUsed(env, topic.key);
     await log(env, id, '🎯', `বিষয় বাছা হলো: ${topic.title} · ${KIND_BN[topic.kind]}${topic.day ? ' · আজ ' + topic.day.bn : ''}`);
-    let src = null; try { src = await article(topic.title); } catch (e) {}
-    if (!src || src.len < 1200) { await log(env, id, '↩️', `${topic.title}: Wikipedia-তে যথেষ্ট তথ্য নেই, অন্য বিষয় দেখছি`); continue; }
+    let src = null, why = ''; try { src = await article(topic.title); } catch (e) { why = String(e.message || e).slice(0, 100); }
+    if (!src || src.len < 1200) { await log(env, id, '↩️', `${topic.title}: Wikipedia-তে যথেষ্ট তথ্য নেই, অন্য বিষয় দেখছি${why ? ' (' + why + ')' : ''}`); continue; }
     await log(env, id, '📚', `Wikipedia থেকে তথ্য পড়ল: "${src.title}" (${Math.round(src.len / 1000)}k অক্ষর)`, src.url);
     const w = await writePost(env, topic, src);
-    if (!w) { await log(env, id, '↩️', 'লেখা উৎসের সাথে মিলল না, অন্য বিষয় দেখছি'); continue; }
+    if (!w || w.fail) { await log(env, id, '↩️', 'লেখা উৎসের সাথে মিলল না, অন্য বিষয় দেখছি (' + (w ? w.fail : '') + ')'); continue; }
     await log(env, id, '✍️', `পোস্ট লেখা হলো (${w.model.split('/').pop()}) · ${w.facts.filter(f => f.ok).length}/${w.facts.length}টা তথ্য উৎসের লাইনের সাথে হুবহু মিলেছে`);
     let chk = await checkPost(env, w, src);
     await log(env, id, chk.ok ? '✅' : '🛑', chk.ok ? `ফ্যাক্ট-চেক পাস${chk.score ? ' · নির্ভুলতা ' + chk.score + '/10' : ''}` : 'ফ্যাক্ট-চেকে সমস্যা: ' + chk.problems.join('; '));

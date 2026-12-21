@@ -4,11 +4,12 @@
 // POST {id, image, slot} -> keep the rendered photo card; publish it if auto posting is on
 import { json } from '../_util.js';
 import { verifyGithub } from '../_oidc.js';
-import { getCCfg, getState, saveState, dueSlot, makeDraft, setCard, publishPost, log } from '../_content.js';
+import { getCCfg, getState, saveState, dueSlot, makeDraft, setCard, publishPost, log, getLog } from '../_content.js';
 
 export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
   if (!env.DB) return json({ ok: true, due: false, why: 'no D1' });
+  if (new URL(request.url).searchParams.get('log') === '1') return json({ ok: true, log: await getLog(env, 40) }); // for the workflow's debug output
   const cfg = await getCCfg(env), draft = new URL(request.url).searchParams.get('draft') === '1';
   let slot = null;
   if (!draft) {

@@ -528,3 +528,26 @@ html.dense .btn{padding:8px 14px}html.dense input,html.dense select,html.dense t
 .cph{display:grid;place-items:center;align-content:center;gap:6px;height:100%;color:var(--mut);background:linear-gradient(135deg,rgba(249,115,22,.15),rgba(219,39,119,.15));border-radius:16px}.cph span{font-size:40px}
 .cb{padding:12px;display:flex;flex-direction:column;gap:4px}.cb b{font-size:.98rem;line-height:1.35}
 @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---- floating Bangladesh clock ---- */
+.fclock{position:fixed;z-index:80;touch-action:none;user-select:none;cursor:grab;padding:9px 14px 9px 12px;border-radius:22px;color:var(--tx,#fff);
+  background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.04));backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 34px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);transition:border-radius .3s,padding .3s;min-width:112px}
+html[data-theme=light] .fclock{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.6));border-color:rgba(0,0,0,.08);color:#1b1230}
+.lite .fclock{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card2)}
+.fclock:active{cursor:grabbing}
+.fc-ring{position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(var(--gold,#ffd36b) var(--sec,0deg),transparent 0);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.9}
+.fc-main{display:flex;align-items:baseline;gap:5px;font-family:Sora,"Hind Siliguri",sans-serif}
+.fc-dot{width:7px;height:7px;border-radius:50%;background:#2ee6c1;box-shadow:0 0 10px #2ee6c1;align-self:center;animation:fcp 2s infinite}
+@keyframes fcp{50%{opacity:.35}}
+.fc-t{font-size:1.12rem;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.fc-s{font-size:.8rem;font-weight:700;opacity:.7;font-variant-numeric:tabular-nums;min-width:1.3em}
+.fc-ap{font-style:normal;font-size:.62rem;font-weight:800;opacity:.6;letter-spacing:.08em}
+.fc-more{display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:.8rem;line-height:1.6;min-width:220px}
+.fclock.open{border-radius:20px;padding:12px 16px}.fclock.open .fc-more{display:block;animation:fadeUp .3s both}
+.fc-g{font-weight:800;font-size:.95rem}.fc-b{color:var(--gold,#ffd36b);font-weight:700}.fc-z{opacity:.6;font-size:.7rem}
+.fc-acts{display:flex;gap:6px;margin-top:8px}.fc-acts button{flex:1;padding:7px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer}
+/* privacy mode: money figures blurred */
+html.privacy .price,html.privacy .num,html.privacy .money,html.privacy [data-money]{filter:blur(9px);transition:filter .3s}
+html.privacy .price:hover,html.privacy .num:hover{filter:blur(4px)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:9999}
