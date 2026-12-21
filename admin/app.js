@@ -799,10 +799,18 @@ MOUNT.applock = () => {
   $('#lkPin').onclick = async () => { if (L.pin) { delete L.pin; delete L.cred; save(); toast('🔓 লক বন্ধ'); return go('applock'); } const a = prompt('নতুন ৪ সংখ্যার PIN দিন'); if (!/^\d{4}$/.test(a || '')) return toast('৪টা সংখ্যা দিন'); if (prompt('আবার একই PIN দিন') !== a) return toast('PIN মেলেনি'); L.pin = await sha(a); save(); sessionStorage.setItem('spsb_unlocked', '1'); toast('🔒 PIN লক চালু'); go('applock'); };
   $('#lkBio').onclick = async () => {
     if (L.cred) { delete L.cred; save(); return go('applock'); }
+    if (hasNativeBio()) { // Android app: the phone's own fingerprint / face / screen-lock prompt
+      const r = await nativeBio('ফিঙ্গারপ্রিন্ট চালু করতে আঙুল দিন');
+      if (r === 'ok') { L.cred = 'native'; save(); toast('👆 ফিঙ্গারপ্রিন্ট চালু'); return go('applock'); }
+      return toast(r === 'none' ? 'ফোনে আগে Settings থেকে ফিঙ্গারপ্রিন্ট বা স্ক্রিন লক যোগ করুন' : 'ফিঙ্গারপ্রিন্ট চালু হয়নি, আবার চেষ্টা করুন', 4000);
+    }
+    if (/SPSAdminApp/.test(navigator.userAgent)) return modal(`<h3>📲 অ্যাপটা আপডেট করুন</h3><p style="margin:10px 0">এই পুরনো অ্যাপে ফিঙ্গারপ্রিন্ট চলে না। নতুন অ্যাপ (১.৬ বা পরের) ইনস্টল করলে ফোনের ইন-ডিসপ্লে ফিঙ্গারপ্রিন্ট দিয়েই লক খুলবে।</p><div class="row end"><button class="btn" data-close>পরে</button><button class="btn primary" onclick="closeModal();go('appupdate')">📲 আপডেট</button></div>`);
     try { const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Smart Pet Shop Admin' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: ST.user.email, displayName: ST.user.name || 'Admin' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000 } });
       L.cred = btoa(String.fromCharCode(...new Uint8Array(c.rawId))); save(); toast('👆 ফিঙ্গারপ্রিন্ট চালু'); go('applock'); } catch (e) { toast('এই ডিভাইসে ফিঙ্গারপ্রিন্ট চালু করা গেল না'); }
   };
 };
+const hasNativeBio = () => { try { return !!(window.AndroidApp && AndroidApp.canBiometric && AndroidApp.canBiometric()); } catch (e) { return false; } };
+const nativeBio = title => new Promise(res => { const t = setTimeout(() => res('timeout'), 90000); window.spsbBioCb = r => { clearTimeout(t); window.spsbBioCb = null; res(r); }; try { AndroidApp.biometric(title || ''); } catch (e) { clearTimeout(t); res('error'); } });
 function needLock() { const L = JSON.parse(localStorage.getItem(LKEY) || '{}'); return L.pin && !sessionStorage.getItem('spsb_unlocked'); }
 function showLock() {
   const L = JSON.parse(localStorage.getItem(LKEY) || '{}'); let pin = '';
@@ -812,8 +820,8 @@ function showLock() {
   const ok = () => { sessionStorage.setItem('spsb_unlocked', '1'); $('#lock').classList.add('hidden'); };
   $('#keypad').onclick = async e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; pin = k === '⌫' ? pin.slice(0, -1) : (pin + k).slice(0, 4); dots();
     if (pin.length === 4) { if (await sha(pin) === L.pin) ok(); else { $('#pinDots').classList.add('shake'); setTimeout(() => { $('#pinDots').classList.remove('shake'); pin = ''; dots(); }, 420); } } };
-  $('#bioBtn').classList.toggle('hidden', !L.cred);
-  const bio = async () => { try { await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob(L.cred), c => c.charCodeAt(0)) }], userVerification: 'required', timeout: 60000 } }); ok(); } catch (e) {} };
+  $('#bioBtn').classList.toggle('hidden', !L.cred || (L.cred === 'native' && !hasNativeBio()));
+  const bio = async () => { if (L.cred === 'native') { if (hasNativeBio() && await nativeBio('লক খুলতে আঙুল দিন') === 'ok') ok(); return; } try { await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob(L.cred), c => c.charCodeAt(0)) }], userVerification: 'required', timeout: 60000 } }); ok(); } catch (e) {} };
   $('#bioBtn').onclick = bio; if (L.cred) bio(); dots();
 }
 let hiddenAt = 0;

@@ -47,13 +47,31 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
-    static final String VERSION = "1.5";
+    static final String VERSION = "1.6";
     static final String CHANNEL = "spsb_alerts";
     int notifId = 1;
 
     WebView web;
     ProgressBar bar;
     ValueCallback<Uri[]> fileCb;
+
+    void bioResult(String r) { runOnUiThread(() -> web.evaluateJavascript("window.spsbBioCb&&window.spsbBioCb('" + r + "')", null)); }
+
+    void startBio(String title) {
+        if (Build.VERSION.SDK_INT < 28) { bioResult("unsupported"); return; }
+        try {
+            android.hardware.biometrics.BiometricPrompt.Builder pb = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Smart Pet Shop Admin")
+                .setSubtitle(title == null || title.isEmpty() ? "আঙুলের ছাপ দিন" : title);
+            if (Build.VERSION.SDK_INT >= 30) pb.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            else if (Build.VERSION.SDK_INT == 29) pb.setDeviceCredentialAllowed(true);
+            else pb.setNegativeButton("বাতিল", getMainExecutor(), (d, w) -> bioResult("cancel"));
+            pb.build().authenticate(new android.os.CancellationSignal(), getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult res) { bioResult("ok"); }
+                @Override public void onAuthenticationError(int code, CharSequence msg) { bioResult(code == 11 || code == 12 || code == 14 ? "none" : "cancel"); }
+            });
+        } catch (Exception e) { bioResult("error"); }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -291,6 +309,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return VERSION; }
+
+        // fingerprint / face / phone lock with the phone's own system prompt (WebView has no web fingerprint support)
+        @JavascriptInterface
+        public void biometric(String title) { runOnUiThread(() -> startBio(title)); }
+
+        @JavascriptInterface
+        public boolean canBiometric() { return Build.VERSION.SDK_INT >= 28; }
 
         // short tap feedback for buttons (theme studio can switch it off)
         @JavascriptInterface
