@@ -724,7 +724,7 @@ function openP(id,fromPop){const p=P.find(x=>x.id===id);if(!p)return;const o=off
    <div class="pr pp-pr"><b>${money(p.price)}</b>${p.old>p.price?`<s>${money(p.old)}</s><span class="tag off" style="position:static">Save ${money(p.old-p.price)}</span>`:''}</div>
    <div class="mq" data-cartslot="${esc(p.id)}">${cartBtn(p)}</div>
    <div class="macts">${out?`<a class="btn b-wa full" target="_blank" rel="noopener" href="${ask}"><svg class="i"><use href="#i-wa"/></svg>Ask on WhatsApp</a>`:`<button class="btn b-gold" data-buynow="${esc(p.id)}"><svg class="i"><use href="#i-cart"/></svg>Order on website</button><a class="btn b-wa" target="_blank" rel="noopener" href="${waBuy}"><svg class="i"><use href="#i-wa"/></svg>Order on WhatsApp</a>`}</div>
-   <div class="pp-del"><b>🚚 ডেলিভারি চার্জ দেখুন</b>${locBlock('ploc')}</div>
+   <div class="pp-del"><b>🚚 ডেলিভারি চার্জ দেখুন</b>${locBlock('ploc',p)}</div>
    <div class="perks"><span>✓ 100% original, sealed</span><span>💵 Cash on delivery</span><span>📱 bKash advance optional</span><span>💬 Help on WhatsApp</span></div>
   </div>
  </div>
@@ -805,7 +805,7 @@ Promise.all([fetch('data/settings.json'+nc).then(r=>r.json()).catch(()=>({})),fe
  const m=location.hash.match(/^#p=(.+)/);if(m)openP(decodeURIComponent(m[1]));else if(/^#track/.test(location.hash))openTrack((location.hash.split('=')[1]||'').toUpperCase());});
 observe();
 </script>
-<script src="assets/shop.js?v=5"></script>
+<script src="assets/shop.js?v=6"></script>
 <script src="assets/spsb-live.js?v=5" defer></script>
 </body>
 </html>
