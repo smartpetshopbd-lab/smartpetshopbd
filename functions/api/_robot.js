@@ -225,14 +225,39 @@ export async function saveImage(env, b64, prefix) {
   await env.DATA.put('img:images/u/' + name, bin, { metadata: { type: 'image/jpeg' } });
   return 'images/u/' + name;
 }
+// Facebook token helpers. exp: 0 = never expires, a unix time = expires then, null = unknown.
+export async function tokenInfo(token) {
+  try {
+    const j = await fetch(`${GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(token)}`).then(r => r.json());
+    const d = j && j.data; if (!d) return { exp: null };
+    return { exp: typeof d.expires_at === 'number' ? d.expires_at : null, valid: d.is_valid !== false };
+  } catch (e) { return { exp: null }; }
+}
+// With FB_APP_ID + FB_APP_SECRET set (Cloudflare env), any user token is swapped for a 60-day one.
+export async function longUserToken(env, token) {
+  const id = env.FB_APP_ID || '1650079613092550', secret = env.FB_APP_SECRET;
+  if (!secret) return token;
+  try {
+    const j = await fetch(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${id}&client_secret=${encodeURIComponent(secret)}&fb_exchange_token=${encodeURIComponent(token)}`).then(r => r.json());
+    return j.access_token || token;
+  } catch (e) { return token; }
+}
+async function markFb(env, bad) {
+  const fb = await getFb(env); if (!fb) return;
+  if (!bad && !fb.bad) return;
+  await env.DATA.put('sys:fb', JSON.stringify({ ...fb, bad: bad || null }));
+}
 export async function fbPost(env, imageUrl, message) {
   const fb = await getFb(env); if (!fb || !fb.token) return { ok: false, err: 'Facebook পেজ সংযুক্ত নেই' };
   const body = new URLSearchParams({ url: imageUrl, message, access_token: fb.token });
   try {
     const r = await fetch(`${GRAPH}/${fb.page}/photos`, { method: 'POST', body });
     const j = await r.json();
-    if (j.id || j.post_id) return { ok: true, id: j.post_id || j.id };
-    return { ok: false, err: (j.error && j.error.message) || 'HTTP ' + r.status };
+    if (j.id || j.post_id) { await markFb(env, null); return { ok: true, id: j.post_id || j.id }; }
+    const err = (j.error && j.error.message) || 'HTTP ' + r.status;
+    // 190 = the token no longer works (password changed, app removed…): show it in the admin
+    if (j.error && (j.error.code === 190 || j.error.code === 102)) await markFb(env, { t: Date.now(), err });
+    return { ok: false, err };
   } catch (e) { return { ok: false, err: String(e.message || e) }; }
 }
 export async function publish(env, origin, o) {

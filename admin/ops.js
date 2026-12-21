@@ -2,7 +2,8 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '3.0';
+  const WEB_BUILD = '3.1';
+  const fbExp = x => x === 0 ? '♾️ মেয়াদ: চিরস্থায়ী, আর কখনো টোকেন বসাতে হবে না' : x ? '⏳ মেয়াদ শেষ: ' + new Date(x * 1000).toLocaleString('bn-BD') : 'মেয়াদ: "সংযোগ পরীক্ষা" চাপলে দেখাবে';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -178,7 +179,7 @@
         <div class="row" style="margin-top:14px"><button class="btn primary" id="rbSave">💾 সেটিং সেভ</button><button class="btn teal" id="rbNow">⚡ এখনই একটা পোস্ট বানাও</button></div>
       </div>
       <div class="card"><h3>📘 ফেসবুক পেজ সংযোগ</h3>
-        ${R.fb.connected ? `<div class="note info">✅ সংযুক্ত: <b>${esc(R.fb.name)}</b> (ID ${esc(R.fb.page)}) · ${ago(R.fb.t)}</div><div class="row"><button class="btn" id="fbTest">🔎 সংযোগ পরীক্ষা</button><button class="btn danger" id="fbClear">সংযোগ মুছুন</button></div>`
+        ${R.fb.connected ? `<div class="note info">✅ সংযুক্ত: <b>${esc(R.fb.name)}</b> (ID ${esc(R.fb.page)}) · ${ago(R.fb.t)}<br><small>${fbExp(R.fb.exp)}</small></div>${R.fb.bad ? `<div class="warn" style="margin:8px 0">⚠️ ফেসবুক এখন পোস্ট নিচ্ছে না (${esc(String(R.fb.bad.err).slice(0, 120))})। সাধারণত ফেসবুক পাসওয়ার্ড বদলালে এমন হয়। Claude-কে বলুন "ফেসবুক আবার জোড়া দাও"।</div>` : ''}<div class="row"><button class="btn" id="fbTest">🔎 সংযোগ পরীক্ষা</button><button class="btn danger" id="fbClear">সংযোগ মুছুন</button></div>`
           : `<p class="muted small">রোবট যাতে পেজে নিজে পোস্ট করতে পারে, একবার পেজের "Access Token" বসাতে হবে। কীভাবে পাবেন নিচে লেখা আছে, অথবা Claude-কে বললে আপনার কম্পিউটারের Chrome থেকে করে দেবে।</p>`}
         <details style="margin-top:10px" ${R.fb.connected ? '' : 'open'}><summary style="cursor:pointer;font-weight:700">${R.fb.connected ? '🔁 নতুন টোকেন বসান' : '🔑 টোকেন বসান'}</summary>
           <label>Page Access Token (অথবা User token)</label><textarea id="fbTok" placeholder="EAAG…" style="min-height:70px"></textarea>
@@ -228,7 +229,7 @@
       busy(e.target, true);
       try { const j = await api('robot', { body: { action: 'fb', token, page: $('#fbPage').value.trim() } }); toast('✅ সংযুক্ত: ' + j.name, 4000); go('robot'); } catch (er) { toast('❌ ' + er.message, 5000); busy(e.target, false); }
     };
-    const ft = $('#fbTest', v); if (ft) ft.onclick = async e => { busy(e.target, true); try { const j = await api('robot', { body: { action: 'fbtest' } }); toast(`✅ ঠিক আছে: ${j.name}${j.fans ? ' · ' + j.fans + ' ফলোয়ার' : ''}`, 4000); } catch (er) { toast('❌ ' + er.message, 5000); } busy(e.target, false); };
+    const ft = $('#fbTest', v); if (ft) ft.onclick = async e => { busy(e.target, true); try { const j = await api('robot', { body: { action: 'fbtest' } }); toast(`✅ ঠিক আছে: ${j.name}${j.fans ? ' · ' + j.fans + ' ফলোয়ার' : ''} · ${fbExp(j.exp)}`, 6000); } catch (er) { toast('❌ ' + er.message, 6000); } busy(e.target, false); go('robot'); };
     const fc = $('#fbClear', v); if (fc) fc.onclick = async () => { if (!confirm('ফেসবুক সংযোগ মুছে ফেলবেন?')) return; await api('robot', { body: { action: 'fbclear' } }); go('robot'); };
     v.addEventListener('click', async e => {
       const qp = e.target.closest('[data-qp]');

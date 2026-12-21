@@ -2,7 +2,7 @@
 // GET  -> settings, today's slots, recent posters, Facebook + AI status.
 // POST {action: 'save'|'plan'|'publish'|'fb'|'fbtest'|'fbclear'|'hide'|'del'|'skip', ...}
 import { json, getAdmin, denied, canWrite, logActivity } from '../_util.js';
-import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, slotsOf, nextSlot, buildJob, publish, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
+import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, tokenInfo, longUserToken, slotsOf, nextSlot, buildJob, publish, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
@@ -12,20 +12,23 @@ export async function onRequestGet({ request, env }) {
   trackStock(st, Array.isArray(products) ? products : []); await saveState(env, st);
   return json({ ok: true, cfg, slots: slotsOf(cfg), done: st.done, next: nextSlot(cfg, st), claim: st.claim ? { slot: st.claim.slot, t: st.claim.t } : null,
     last: st.last, fresh: st.fresh, posts: posts.slice(0, 60),
-    fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t } : { connected: false },
+    fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t, exp: fb.exp == null ? null : fb.exp, bad: fb.bad || null } : { connected: false },
     ai: { on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY } });
 }
 
-async function fbConnect(token, pageId) {
+async function fbConnect(env, token, pageId) {
   // Accepts a Page token or a user token (then picks the page from /me/accounts).
+  // A short-lived user token is first swapped for a 60-day one when the app secret is set,
+  // because a Page token taken from a long-lived user token never expires.
+  token = await longUserToken(env, token);
   const get = async p => { const r = await fetch(GRAPH + p + (p.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token)); return r.json(); };
   const acc = await get('/me/accounts?fields=id,name,access_token&limit=100').catch(() => ({}));
   if (Array.isArray(acc.data) && acc.data.length) {
     const pg = acc.data.find(x => x.id === pageId) || acc.data.find(x => /smart\s*pet/i.test(x.name)) || acc.data[0];
-    return { page: pg.id, name: pg.name, token: pg.access_token };
+    return { page: pg.id, name: pg.name, token: pg.access_token, exp: (await tokenInfo(pg.access_token)).exp };
   }
   const me = await get('/me?fields=id,name').catch(() => ({}));
-  if (me && me.id) return { page: me.id, name: me.name, token };
+  if (me && me.id) return { page: me.id, name: me.name, token, exp: (await tokenInfo(token)).exp };
   throw new Error((acc.error && acc.error.message) || (me.error && me.error.message) || 'টোকেন কাজ করছে না');
 }
 
@@ -55,15 +58,19 @@ export async function onRequestPost({ request, env }) {
     }
     if (A === 'fb') {
       if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক পেজ সংযুক্ত করতে পারবেন' }, 403);
-      const r = await fbConnect(String(b.token || '').trim(), String(b.page || '').trim());
+      const r = await fbConnect(env, String(b.token || '').trim(), String(b.page || '').trim());
+      if (r.exp && r.exp * 1000 < Date.now() + 3 * 864e5) // would stop within days: refuse instead of breaking quietly later
+        return json({ ok: false, error: 'এই টোকেনটা অল্প সময়ের (প্রায় ১ ঘণ্টা)। Access Token Debugger-এ "Extend Access Token" চেপে নিচের লম্বা মেয়াদি টোকেনটা বসান।' }, 400);
       await env.DATA.put('sys:fb', JSON.stringify({ ...r, t: Date.now(), by: u.email }));
       await logActivity(env, u.email, 'Facebook পেজ সংযুক্ত: ' + r.name, 'robot');
-      return json({ ok: true, page: r.page, name: r.name });
+      return json({ ok: true, page: r.page, name: r.name, exp: r.exp });
     }
     if (A === 'fbtest') {
       const fb = await getFb(env); if (!fb) return json({ ok: false, error: 'পেজ সংযুক্ত নেই' });
       const j = await fetch(`${GRAPH}/${fb.page}?fields=id,name,fan_count&access_token=${encodeURIComponent(fb.token)}`).then(r => r.json());
-      return j.id ? json({ ok: true, name: j.name, fans: j.fan_count }) : json({ ok: false, error: (j.error && j.error.message) || 'কাজ করছে না' });
+      const info = await tokenInfo(fb.token);
+      await env.DATA.put('sys:fb', JSON.stringify({ ...fb, exp: info.exp, bad: j.id ? null : { t: Date.now(), err: (j.error && j.error.message) || 'কাজ করছে না' } }));
+      return j.id ? json({ ok: true, name: j.name, fans: j.fan_count, exp: info.exp }) : json({ ok: false, error: (j.error && j.error.message) || 'কাজ করছে না' });
     }
     if (A === 'fbclear') {
       if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক' }, 403);
