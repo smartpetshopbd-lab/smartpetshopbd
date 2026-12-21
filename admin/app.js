@@ -9,7 +9,7 @@ const ago = t => { const s = (Date.now() - t) / 1000; if (s < 60) return 'এই
 const dhaka = (t = Date.now()) => new Date(t + 6 * 3600e3).toISOString().slice(0, 10);
 const fmtT = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const pname = p => p ? (p.name_en || p.name_bn || p.id) : '';
-const imgUrl = s => !s ? '' : /^https?:/.test(s) ? s : '../' + s.replace(/^\//, '');
+const imgUrl = s => !s ? '' : /^https:\/\//.test(s) && !s.startsWith(location.origin) ? '../api/img?u=' + encodeURIComponent(s) : /^https?:/.test(s) ? s : '../' + s.replace(/^\//, '');
 const waNum = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.startsWith('01')) d = '88' + d; return d; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -180,7 +180,7 @@ function customersFromOrders() {
 function orderRow(o) {
   return `<div class="li" data-order="${esc(o.id)}" style="cursor:pointer"><div class="ic" style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card2);font-size:1.2rem">${o.via === 'manual' ? '✍️' : o.via === 'messenger' ? '💬' : o.via === 'whatsapp' ? '🟢' : '🌐'}</div>
     <div class="grow"><b>${esc(o.name || 'নাম নেই')} · ${esc(o.id)}</b><small>${esc(o.items.map(x => pname(x) || x.name).join(', ')).slice(0, 90)}</small><small> · ${ago(o.t)}</small></div>
-    <div style="text-align:right"><div class="price">${money(o.total)}</div><span class="tag t-${o.status}">${STATUS[o.status] || o.status}</span>${o.pay ? `<div><span class="tag" style="margin-top:4px;background:${o.paid ? 'rgba(46,230,193,.15)' : 'rgba(226,19,110,.15)'}">${o.paid ? '✓ পেইড' : o.pay.mode === 'later' ? 'পেমেন্ট বাকি' : 'bKash যাচাই'}</span></div>` : ''}</div></div>`;
+    <div style="text-align:right"><div class="price">${money(o.total)}</div><span class="tag t-${o.status}">${STATUS[o.status] || o.status}</span>${o.pay ? `<div><span class="tag" style="margin-top:4px;background:${o.paid ? 'rgba(46,230,193,.15)' : 'rgba(226,19,110,.15)'}">${o.paid ? '✓ পেইড' : o.pay.mode === 'cod' || o.pay.mode === 'later' ? 'COD' : 'bKash যাচাই'}</span></div>` : ''}</div></div>`;
 }
 document.addEventListener('click', e => { const r = e.target.closest('[data-order]'); if (r) openOrder(r.dataset.order); });
 
@@ -206,7 +206,7 @@ function openOrder(id) {
   const o = ST.orders.find(x => x.id === id); if (!o) return;
   modal(`<div class="between"><h3>অর্ডার ${esc(o.id)}</h3><button class="ibtn" data-close>✕</button></div>
   <p class="muted small">${fmtT(o.t)} · ${o.via === 'manual' ? 'ম্যানুয়াল' : o.via === 'whatsapp' ? 'WhatsApp' : o.via === 'messenger' ? 'Messenger' : 'ওয়েবসাইট চেকআউট'} · ${o.zone ? { city: 'ঢাকা সিটি', sub: 'ঢাকা সাব-এরিয়া', out: 'ঢাকার বাইরে' }[o.zone] : o.area === 'out' ? 'ঢাকার বাইরে' : 'ঢাকার ভিতরে'}${o.dist ? ' · 📍 ' + esc([o.upz, o.dist].filter(Boolean).join(', ')) : ''}${o.weight ? ' · ⚖️ ' + o.weight + ' kg' : ''}${o.coupon ? ' · 🎟️ ' + esc(o.coupon) + ' (−' + money(o.discount) + ')' : ''}</p>
-  ${o.pay ? `<div class="note ${o.paid ? 'info' : ''}" style="margin:10px 0;${o.paid ? '' : 'border-color:#e2136e55;background:rgba(226,19,110,.08)'}"><b>💳 bKash:</b> ${o.pay.mode === 'later' ? 'কাস্টমার পরে পেমেন্ট করবে (কল করে কনফার্ম করুন)' : `${o.pay.mode === 'fee' ? 'শুধু ডেলিভারি চার্জ' : 'পুরো টাকা'} · <b>${money(o.pay.amount)}</b> · প্রেরক ${esc(o.pay.sender || '')} · TrxID <b style="letter-spacing:.05em">${esc(o.pay.trx || '')}</b>${o.pay.trxDup ? ' · ⚠️ এই TrxID আগেও একটা অর্ডারে এসেছে!' : ''}`}
+  ${o.pay && o.pay.mode !== 'cod' ? `<div class="note ${o.paid ? 'info' : ''}" style="margin:10px 0;${o.paid ? '' : 'border-color:#e2136e55;background:rgba(226,19,110,.08)'}"><b>💳 bKash:</b> ${o.pay.mode === 'cod' || o.pay.mode === 'later' ? 'ক্যাশ অন ডেলিভারি (পণ্য হাতে পেয়ে টাকা দেবে)' : `${o.pay.mode === 'fee' ? 'শুধু ডেলিভারি চার্জ' : 'পুরো টাকা'} · <b>${money(o.pay.amount)}</b> · প্রেরক ${esc(o.pay.sender || '')} · TrxID <b style="letter-spacing:.05em">${esc(o.pay.trx || '')}</b>${o.pay.trxDup ? ' · ⚠️ এই TrxID আগেও একটা অর্ডারে এসেছে!' : ''}`}
    <div class="setrow" style="margin-top:6px"><div class="grow"><b>পেমেন্ট পেয়েছি (bKash অ্যাপে মিলিয়ে দেখে চালু করুন)</b><small>চালু করলে ইনভয়েস আর Steadfast COD থেকে এই টাকা বাদ যাবে</small></div>${sw('oPaid', !!o.paid)}</div>
    <div class="fields"><div><label>কত টাকা পেয়েছেন</label><input id="oPaidAmt" type="number" value="${o.paid || o.pay.amount || 0}"></div></div></div>` : ''}
   <div class="fields" style="margin-top:8px">
@@ -782,8 +782,8 @@ function shopSetCard(S) {
   <div class="card"><h3>💳 bKash পেমেন্ট <span class="r">সাইটের চেকআউটে এই নম্বর দেখাবে</span></h3><div class="fields">
    <div><label>bKash নম্বর</label><input id="sBk" value="${esc(S.bkash_number || S.phone || '')}" inputmode="tel"></div>
    <div><label>নম্বরের ধরন</label>${sel('sBkKind', S.bkash_kind || 'personal', [['personal', 'পার্সোনাল (Send Money)'], ['agent', 'এজেন্ট (Cash Out)'], ['merchant', 'মার্চেন্ট (Payment)']])}</div>
-   <div><label>কাস্টমার কত টাকা আগে দেবে</label>${sel('sPayMode', S.pay_mode || 'full', [['full', 'পুরো টাকা অগ্রিম'], ['fee', 'শুধু ডেলিভারি চার্জ অগ্রিম, বাকি হাতে পেয়ে'], ['choice', 'কাস্টমার বেছে নেবে']])}</div></div>
-   <div class="setrow"><div class="grow"><b>"পরে পেমেন্ট করব" অপশন</b><small>কাস্টমার TrxID ছাড়াই অর্ডার দিতে পারবে, আপনি কল করে কনফার্ম করবেন</small></div>${sw('sPayLater', S.pay_later !== false)}</div></div>
+   <div><label>কাস্টমার কত টাকা আগে দেবে</label>${sel('sPayMode', S.pay_mode || 'cod', [['cod', 'ক্যাশ অন ডেলিভারি, চাইলে bKash-এ আগে দিতে পারবে'], ['choice', 'COD + শুধু ডেলিভারি চার্জ আগে + পুরো টাকা আগে'], ['full', 'পুরো টাকা অগ্রিম বাধ্যতামূলক'], ['fee', 'ডেলিভারি চার্জ অগ্রিম বাধ্যতামূলক']])}</div></div>
+</div>
   <div class="card"><h3>📣 নোটিশ বার <span class="r">সাইটের একদম উপরে চলমান লেখা</span></h3>
    <div class="fields"><div class="full"><label>লেখা</label><input id="sNotice" value="${esc(S.notice || '')}" placeholder="যেমন: 🎁 ১০০০ টাকার বেশি অর্ডারে ফ্রি ডেলিভারি · কুপন WELCOME10 দিলে ১০% ছাড়"></div></div>
    <div class="setrow"><div class="grow"><b>নোটিশ বার চালু</b></div>${sw('sNoticeOn', S.notice_on !== false)}</div></div>
@@ -801,7 +801,7 @@ function mountShopSet() {
   $('#cpList').onclick = e => { const b = e.target.closest('[data-cpdel]'); if (!b) return; const L = readCp(); L.splice(+b.dataset.cpdel, 1); $('#cpList').innerHTML = L.map(cpRow).join(''); };
   $('#shSave').onclick = async e => {
     const ship = {}; $$('[data-ship]').forEach(i => { const [z, k] = i.dataset.ship.split('.'); (ship[z] = ship[z] || {})[k] = k === 'eta' ? i.value.trim() : Number(i.value) || 0; });
-    Object.assign(S, { ship, free_zone: $('#sFreeZone').value, bkash_number: $('#sBk').value.trim(), bkash_kind: $('#sBkKind').value, pay_mode: $('#sPayMode').value, pay_later: $('#sPayLater').checked,
+    Object.assign(S, { ship, free_zone: $('#sFreeZone').value, bkash_number: $('#sBk').value.trim(), bkash_kind: $('#sBkKind').value, pay_mode: $('#sPayMode').value,
       notice: $('#sNotice').value.trim(), notice_on: $('#sNoticeOn').checked, coupons: readCp().filter(c => c.code && c.val > 0) });
     busy(e.target, true); try { await saveSite(['settings'], 'ডেলিভারি/পেমেন্ট/অফার আপডেট'); } catch (er) { toast('❌ ' + er.message); } busy(e.target, false);
   };

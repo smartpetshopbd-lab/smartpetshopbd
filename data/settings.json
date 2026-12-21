@@ -19,8 +19,7 @@
  "free_delivery": 1000,
  "bkash_number": "01993494578",
  "bkash_kind": "personal",
- "pay_mode": "full",
- "pay_later": true,
+ "pay_mode": "cod",
  "free_zone": "all",
  "ship": {
   "city": {

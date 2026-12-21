@@ -68,12 +68,12 @@ const BK_ACT = { personal: 'Send Money', agent: 'Cash Out', merchant: 'Payment' 
 let coStep = 1, coPay = null, coBusy = false, coDone = null;
 const okPhone = v => /^01[3-9]\d{8}$/.test(String(v || '').replace(/[\s-]/g, '').replace(/^\+?88/, ''));
 const normPhone = v => String(v || '').replace(/[\s-]/g, '').replace(/^\+?88/, '');
-function payAmount() { const m = coPay || defPay(); return m === 'fee' ? (shipFee() || 0) : m === 'later' ? 0 : grand(); }
-function defPay() { const m = S.pay_mode || 'full'; return m === 'fee' ? 'fee' : 'full'; }
-function payOptions() { const m = S.pay_mode || 'full', o = [];
-  if (m !== 'fee') o.push(['full', 'পুরো টাকা bKash-এ', 'অর্ডার সাথে সাথে কনফার্ম']);
-  if (m === 'fee' || m === 'choice') o.push(['fee', 'শুধু ডেলিভারি চার্জ অগ্রিম', 'বাকি টাকা পণ্য হাতে পেয়ে']);
-  if (S.pay_later !== false) o.push(['later', 'পরে পেমেন্ট করব', 'আমরা কল করে কনফার্ম করার পর']);
+function payAmount() { const m = coPay || defPay(); return m === 'fee' ? (shipFee() || 0) : m === 'full' ? grand() : 0; }
+function defPay() { const m = S.pay_mode || 'cod'; return m === 'fee' ? 'fee' : m === 'full' ? 'full' : 'cod'; }
+function payOptions() { const m = S.pay_mode || 'cod', o = [];
+  if (m !== 'full' && m !== 'fee') o.push(['cod', '💵 ক্যাশ অন ডেলিভারি', 'পণ্য হাতে পেয়ে ডেলিভারিম্যানকে টাকা দেবেন']);
+  if (m === 'fee' || m === 'choice') o.push(['fee', 'শুধু ডেলিভারি চার্জ bKash-এ আগে', 'বাকি টাকা পণ্য হাতে পেয়ে']);
+  if (m !== 'fee') o.push(['full', 'bKash-এ আগেই পেমেন্ট', 'Send Money করে TrxID দিন, অর্ডার দ্রুত কনফার্ম হবে']);
   return o; }
 function openCheckout() {
   if (!items().length) return;
@@ -108,7 +108,7 @@ function coDraw() {
     const b = BK(), amt = payAmount(), opts = payOptions();
     body = `<div class="co-grid"><div class="co-main"><h4>💳 পেমেন্ট পদ্ধতি</h4>
      ${opts.length > 1 ? `<div class="pm">${opts.map(([k, t, s]) => `<button data-pay="${k}" class="${coPay === k ? 'on' : ''}"><i></i><span><b>${t}</b><small>${s}</small></span></button>`).join('')}</div>` : ''}
-     ${coPay === 'later' ? `<div class="bk later"><p>👍 অর্ডার দিন। আমরা কল/WhatsApp করে কনফার্ম করব, তারপর bKash-এ <b>${money(grand())}</b> পাঠাবেন।</p></div>` : `
+     ${coPay === 'cod' ? `<div class="bk later"><p>👍 অর্ডার দিন। আমরা কল/WhatsApp করে কনফার্ম করব। পণ্য হাতে পেয়ে ডেলিভারিম্যানকে <b>${money(grand())}</b> দেবেন।</p></div>` : `
      <div class="bk"><div class="bk-h"><span class="bk-logo">bKash</span><div><small>${BK_ACT[b.kind]} করুন এই নম্বরে</small><b class="bk-n">${esc(b.num)}</b></div><button class="bk-cp" data-copy="${esc(b.num)}">কপি</button></div>
       <div class="bk-amt"><span>পাঠাতে হবে</span><b>${money(amt)}</b>${coPay === 'fee' ? `<small>বাকি ${money(grand() - amt)} পণ্য হাতে পেয়ে দেবেন</small>` : ''}</div>
       <ol><li>bKash অ্যাপ খুলুন বা *247# ডায়াল করুন</li><li><b>"${BK_ACT[b.kind]}"</b> বেছে নিন, নম্বর দিন <b>${esc(b.num)}</b></li><li>টাকার পরিমাণ <b>${money(amt)}</b>, রেফারেন্সে আপনার মোবাইল নম্বর</li><li>পেমেন্টের পর নিচে আপনার bKash নম্বর আর <b>TrxID</b> লিখুন</li></ol></div>
@@ -123,7 +123,7 @@ function coErr(m) { const e = $('#xerr'); if (e) { e.textContent = m; e.classLis
 async function coPlace() {
   if (coBusy) return;
   const pay = { mode: coPay || 'full', kind: BK().kind, to: BK().num, amount: payAmount() };
-  if (pay.mode !== 'later') {
+  if (pay.mode !== 'cod') {
     pay.sender = normPhone($('#xs').value); pay.trx = String($('#xt').value || '').trim().toUpperCase().replace(/\s/g, '');
     if (!okPhone(pay.sender)) return coErr('যে bKash নম্বর থেকে পাঠিয়েছেন সেটা ঠিকভাবে লিখুন');
     if (!/^[A-Z0-9]{8,12}$/.test(pay.trx)) return coErr('সঠিক TrxID লিখুন (bKash মেসেজে ১০ অক্ষরের কোড)');
@@ -144,7 +144,7 @@ function coSuccess() {
   const d = coDone;
   $('#cobox').innerHTML = `<div class="co-ok"><button class="x" data-coclose aria-label="Close">×</button><div class="ok-ic">✓</div><h3>ধন্যবাদ! অর্ডার পেয়েছি 🎉</h3>
    <p>আপনার অর্ডার নম্বর</p><div class="oid">${esc(d.id)} <button data-copy="${esc(d.id)}">কপি</button></div>
-   <p class="muted">${d.pay.mode === 'later' ? 'আমরা শীঘ্রই কল/WhatsApp করে অর্ডার কনফার্ম করব।' : 'আমরা bKash পেমেন্ট মিলিয়ে দেখে অর্ডার কনফার্ম করব।'} অর্ডারের অবস্থা যেকোনো সময় "অর্ডার ট্র্যাক" থেকে দেখতে পারবেন।</p>
+   <p class="muted">${d.pay.mode === 'cod' ? 'আমরা শীঘ্রই কল/WhatsApp করে অর্ডার কনফার্ম করব। পণ্য হাতে পেয়ে টাকা দেবেন।' : 'আমরা bKash পেমেন্ট মিলিয়ে দেখে অর্ডার কনফার্ম করব।'} অর্ডারের অবস্থা যেকোনো সময় "অর্ডার ট্র্যাক" থেকে দেখতে পারবেন।</p>
    <div class="ok-b"><a class="btn b-wa" target="_blank" rel="noopener" href="${waLink(d.text)}"><svg class="i"><use href="#i-wa"/></svg>WhatsApp-এ জানান</a><button class="btn b-dark" data-track="${esc(d.id)}">📍 অর্ডার ট্র্যাক</button></div>
    <button class="btn b-ghost" data-coclose style="margin-top:6px">কেনাকাটা চালিয়ে যান</button></div>`;
 }
@@ -175,7 +175,7 @@ async function doTrack() {
   const o = j.order, rej = o.status === 'rejected', idx = TSTEP.findIndex(s => s[0] === o.status);
   r.innerHTML = `<div class="tl ${rej ? 'rej' : ''}">${rej ? `<div class="on"><i>✕</i><span><b>অর্ডারটি বাতিল/ফেরত হয়েছে</b><small>বিস্তারিত জানতে WhatsApp করুন</small></span></div>` :
     TSTEP.map((s, i) => `<div class="${i <= idx ? 'on' : ''}"><i>${i <= idx ? s[2] : ''}</i><span><b>${s[1]}</b>${i === idx ? `<small>${new Date(o.u || o.t).toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' })}</small>` : ''}</span></div>`).join('')}</div>
-   <div class="tinfo"><div><span>মোট</span><b>${money(o.total)}</b></div><div><span>পেমেন্ট</span><b>${o.paid ? 'পরিশোধিত ✓' : o.pay === 'later' ? 'বাকি' : 'যাচাই চলছে'}</b></div>${o.tracking ? `<div><span>Steadfast</span><a href="https://steadfast.com.bd/t/${encodeURIComponent(o.tracking)}" target="_blank" rel="noopener"><b>${esc(o.tracking)} ↗</b></a></div>` : ''}</div>
+   <div class="tinfo"><div><span>মোট</span><b>${money(o.total)}</b></div><div><span>পেমেন্ট</span><b>${o.paid ? 'পরিশোধিত ✓' : o.pay === 'cod' || o.pay === 'later' || !o.pay ? 'ক্যাশ অন ডেলিভারি' : 'যাচাই চলছে'}</b></div>${o.tracking ? `<div><span>Steadfast</span><a href="https://steadfast.com.bd/t/${encodeURIComponent(o.tracking)}" target="_blank" rel="noopener"><b>${esc(o.tracking)} ↗</b></a></div>` : ''}</div>
    <p class="muted" style="font-size:.8rem">${esc(o.items.join(', '))}</p>`;
 }
 

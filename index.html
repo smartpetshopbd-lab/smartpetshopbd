@@ -30,7 +30,7 @@
 {"@type":"Question","name":"How do I order from Smart Pet Shop BD?","acceptedAnswer":{"@type":"Answer","text":"Add products to your cart and check out on the website with bKash, or tap Order on WhatsApp, or call 01993-494578. We confirm your order and deliver to your home with Steadfast Courier."}},
 {"@type":"Question","name":"Do you deliver outside Dhaka?","acceptedAnswer":{"@type":"Answer","text":"Yes, home delivery to all 64 districts by Steadfast Courier. Dhaka city from ৳65-75 (1-2 days), Dhaka sub-areas from ৳105 (2-3 days), outside Dhaka from ৳115-135 (2-4 days); the checkout shows the exact charge for your thana. Free delivery on orders over ৳1000."}},
 {"@type":"Question","name":"Is your cat food original?","acceptedAnswer":{"@type":"Answer","text":"Yes, we only sell original, sealed cat food and litter with expiry dates."}},
-{"@type":"Question","name":"How can I pay?","acceptedAnswer":{"@type":"Answer","text":"Pay with bKash: send money to our bKash number at checkout and enter the TrxID, or pay after we confirm your order."}}
+{"@type":"Question","name":"How can I pay?","acceptedAnswer":{"@type":"Answer","text":"Cash on delivery – pay when the parcel arrives. You can also pay in advance with bKash Send Money at checkout."}}
 ]}
 ]}
 </script>
@@ -397,7 +397,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
 @media(max-width:760px){#totop{bottom:calc(92px + env(safe-area-inset-bottom));right:14px;width:40px;height:40px}}
 .lb{position:fixed;inset:0;background:#000d;z-index:140;display:none;place-items:center;padding:20px}.lb.open{display:grid}.lb img{max-height:90vh;border-radius:12px}
 </style>
-<link rel="stylesheet" href="assets/shop.css?v=2">
+<link rel="stylesheet" href="assets/shop.css?v=3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -448,7 +448,7 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
     <a href="#shop" class="btn b-gold"><svg class="i"><use href="#i-cart"/></svg>Shop now</a>
     <a href="#" class="btn b-glass js-wa"><svg class="i"><use href="#i-wa"/></svg>WhatsApp</a>
    </div>
-   <div class="trust"><span><i>✓</i>Original brands</span><span><i>✓</i>Nationwide delivery</span><span><i>✓</i>bKash payment</span></div>
+   <div class="trust"><span><i>✓</i>Original brands</span><span><i>✓</i>Nationwide delivery</span><span><i>✓</i>Cash on delivery</span></div>
    <div class="hstats"><div><b data-count="379" id="pcount">0</b><span>PRODUCTS</span></div><div><b data-count="64">0</b><span>DISTRICTS</span></div><div><b data-count="100">0</b><span>% ORIGINAL</span></div></div>
   </div>
   <div class="show" id="show" aria-hidden="true"><i class="ring"></i></div>
@@ -541,13 +541,13 @@ footer li{list-style:none;margin:6px 0}footer a:hover{color:#fff}
    <div class="sh" style="margin-bottom:12px"><div><span class="k">About us</span><h2>Mirpur’s trusted <em>pet shop</em></h2></div></div>
    <p>Smart Pet Shop BD is a pet supply shop in Chak Mirpur, Dhaka. We bring you original cat food, cat litter, toys and pet essentials at fair prices – delivered anywhere in Bangladesh.</p>
    <p>Popular brands like Reflex Plus, Royal Canin, Versele-Laga Lara, Bioline and Clean+ are always on our shelves. Our goal is simple: Happy Pets, Happy Life.</p>
-   <ul class="ticks"><li>Original imported brands</li><li>Home delivery nationwide</li><li>bKash payment</li><li>Friendly pet advice</li></ul>
+   <ul class="ticks"><li>Original imported brands</li><li>Home delivery nationwide</li><li>Cash on delivery &amp; bKash</li><li>Friendly pet advice</li></ul>
   </div>
   <div class="rv">
    <div class="sh" style="margin-bottom:12px"><div><span class="k">FAQ</span><h2>Questions? <em>Answers.</em></h2></div></div>
    <details><summary>How do I order?</summary><p>Add products to your cart, open the cart and tap “Checkout” to order on the site with bKash. Prefer chatting? Tap “WhatsApp” – your order list is filled in. You can also call 01993-494578.</p></details>
    <details><summary>What are the delivery charges?</summary><p id="faqDel">Inside Dhaka ৳70 (1–2 days), outside Dhaka ৳130 (2–4 days). Free delivery on orders over ৳1,000.</p></details>
-   <details><summary>How do I pay?</summary><p>Pay with bKash at checkout: send the amount to our bKash number and enter your TrxID. You can also choose to pay after we call to confirm.</p></details>
+   <details><summary>How do I pay?</summary><p>Cash on delivery – pay when you receive your parcel. If you prefer, you can pay in advance with bKash Send Money at checkout and enter your TrxID.</p></details>
    <details><summary>How do I track my order?</summary><p>Tap “Track order” and enter your order number and phone number to see if it is confirmed, on the way or delivered.</p></details>
    <details><summary>Is your cat food original?</summary><p>Yes – we only sell original, sealed products with expiry dates.</p></details>
    <details><summary>Which cat litter is best?</summary><p>Clumping litter (like Clean+) is great for odour control and easy cleaning; bentonite litter is a budget-friendly choice. Message us for advice.</p></details>
@@ -612,6 +612,7 @@ const CATS={food:'Cat Food',treats:'Treats & Snacks',litter:'Cat Litter',toys:'T
 const SUBS={dry:'Dry food',kitten:'Kitten food',wet:'Wet food',catnip:'Catnip',creamy:'Creamy treats',crunchy:'Crunchy treats',box:'Litter box',clean:'Clumping',sand:'Bentonite / sand',balls:'Balls',smart:'Smart toys',wand:'Wands',trees:'Cat trees',beds:'Beds',hammock:'Hammock',houses:'Houses',brush:'Brushes',care:'Eye & ear care',nails:'Nail care',cond:'Conditioner',shampoo:'Shampoo',tools:'Bath tools',bowl:'Bowls',feeder:'Feeders',water:'Water',collars:'Collars',harness:'Harness',tags:'Tags',digest:'Digestion & deworm',flea:'Flea & tick',vit:'Vitamins',bag:'Bags',cage:'Cage',carrier:'Carriers'};
 const CIMG={food:'cat-food',treats:'cat-treats',litter:'cat-litter',toys:'cat-toys',scratch:'cat-scratch',beds:'cat-beds',groom:'cat-groom',bath:'cat-bath',bowls:'cat-bowls',collar:'cat-collar',health:'cat-health',travel:'cat-travel'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const imgSrc=u=>/^https:\/\//.test(u||'')&&!String(u).startsWith(location.origin)?'api/img?u='+encodeURIComponent(u):u;
 const money=n=>'৳'+Number(n||0).toLocaleString('en-IN');
 const name=p=>p.name_en||p.name_bn||'';
 const oos=p=>p.stock===false;
@@ -645,7 +646,7 @@ function fly(src){const im=src.closest('.card,.mbox')?.querySelector('img');cons
 let tt;function toast(id){const p=P.find(x=>x.id===id);const t=$('#toast');t.innerHTML=`✓ Added to cart <a href="#" data-opencart>View cart</a>`;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 function orderText(){const it=items();let m=`Hello Smart Pet Shop BD! I want to order:\n\n`;
  it.forEach((x,i)=>m+=`${i+1}. ${name(x.p)}${x.p.size?' ('+x.p.size+')':''} × ${x.q} = ${money(x.p.price*x.q)}\n`);
- const z=zone(),d=disc();m+=`\nSubtotal: ${money(subtotal())}\n`+(d?`Coupon ${couponObj().code}: -${money(d)}\n`:'')+`Delivery${z?' ('+ZN_EN[z]+')':''}: ${feeKnown()?(fee()?money(fee()):'FREE'):'to confirm'}\nTotal: ${money(grand())}\nPayment: bKash\n`;
+ const z=zone(),d=disc();m+=`\nSubtotal: ${money(subtotal())}\n`+(d?`Coupon ${couponObj().code}: -${money(d)}\n`:'')+`Delivery${z?' ('+ZN_EN[z]+')':''}: ${feeKnown()?(fee()?money(fee()):'FREE'):'to confirm'}\nTotal: ${money(grand())}\nPayment: Cash on delivery / bKash\n`;
  if(cust.name||cust.phone||cust.addr||cust.dist)m+=`\nName: ${cust.name||''}\nPhone: ${cust.phone||''}\nAddress: ${[cust.addr,cust.upz,cust.dist].filter(Boolean).join(', ')}\n`;if(cust.note)m+=`Note: ${cust.note}\n`;return m}
 function drawCart(){const it=items(),s=subtotal(),fr=S.free_delivery||0;
  if(!it.length){$('#cbody').innerHTML=`<div class="cempty"><div>🛒</div><p style="margin:8px 0 16px">Your cart is empty.</p><button class="btn b-dark" data-close data-go-shop>Start shopping</button></div>`;$('#cfoot').innerHTML='';return}
@@ -658,7 +659,7 @@ function drawCart(){const it=items(),s=subtotal(),fr=S.free_delivery||0;
 function drawFoot(){if(!items().length)return;const d=disc();$('#cfoot').innerHTML=`<div class="sum"><div><span>Subtotal (${count()} items)</span><b>${money(subtotal())}</b></div>${d?`<div class="dsc"><span>কুপন ছাড়</span><b>−${money(d)}</b></div>`:''}<div><span>Delivery${zone()?' · '+ZN_EN[zone()]:''}</span><b>${feeKnown()?(fee()?money(fee()):'FREE'):'—'}</b></div><div class="tot"><span>Total</span><span>${money(grand())}</span></div></div>
  <button class="btn b-gold full co-go" data-checkout>অর্ডার করুন · Checkout <svg class="i"><use href="#i-r"/></svg></button>
  <div class="btns"><a class="btn b-wa" href="${waLink(orderText())}" target="_blank" rel="noopener"><svg class="i"><use href="#i-wa"/></svg>WhatsApp-এ অর্ডার</a><a class="btn b-ms" href="#" data-msorder><svg class="i"><use href="#i-ms"/></svg>Messenger</a></div>
- <p class="note">💳 bKash পেমেন্ট · 🚚 Steadfast হোম ডেলিভারি · WhatsApp-এ চাপলে পুরো অর্ডার লিস্ট নিজে থেকে লেখা হয়ে যাবে</p>`}
+ <p class="note">💵 ক্যাশ অন ডেলিভারি বা bKash · 🚚 Steadfast হোম ডেলিভারি · WhatsApp-এ চাপলে পুরো অর্ডার লিস্ট নিজে থেকে লেখা হয়ে যাবে</p>`}
 function openCart(){drawCart();$('#drawer').classList.add('open');$('#ov').classList.add('open');document.body.style.overflow='hidden'}
 function closeAll(){$('#drawer').classList.remove('open');$('#modal').classList.remove('open');$('#mbox').classList.remove('mtrk');$('#ov').classList.remove('open');document.body.style.overflow='';if(location.hash.startsWith('#p='))history.replaceState(null,'',location.pathname+location.search)}
 $('#cbody').addEventListener('input',e=>{const k=e.target.dataset.c;if(!k)return;cust[k]=e.target.value;localStorage.setItem('spsCust',JSON.stringify(cust));drawFoot()});
@@ -693,7 +694,7 @@ function renderBrands(){const c={};P.forEach(p=>{if(p.brand&&!/smart pet|accesso
 function renderRev(){if(!R.length){$('#revs').innerHTML=`<div class="rev rv" style="grid-column:1/-1;text-align:center"><div class="stars">★★★★★</div><p style="margin:8px 0 14px;color:var(--muted)">Customer review screenshots are coming soon. See our latest reviews on our Facebook page.</p><a class="btn b-ms js-ms" href="${msLink()}" target="_blank" rel="noopener">Visit Facebook page</a></div>`;return}
  $('#revs').innerHTML=R.map((r,i)=>`<div class="rev rv" style="transition-delay:${(i%3)*.08}s">${r.image?`<img src="${esc(r.image)}" alt="Smart Pet Shop BD customer review" loading="lazy" data-lb>`:''}<div class="stars">${'★'.repeat(r.stars||5)}</div>${(r.text_en||r.text_bn)?`<p style="margin:6px 0;color:#5a4030">${esc(r.text_en||r.text_bn)}</p>`:''}<b>${esc(r.name||'Happy Customer')}</b></div>`).join('')}
 function renderDel(){const r=z=>{const c=shipCfg(z);return money(c.h)+(c.k1!=c.h?'–'+money(c.k1):'')};
- $('#dl').innerHTML=`<div><span>🏙️ Dhaka city · ${esc(shipCfg('city').eta)}</span><b>${r('city')}</b></div><div><span>🏘️ Dhaka sub-area · ${esc(shipCfg('sub').eta)}</span><b>${r('sub')}</b></div><div><span>📦 Outside Dhaka · ${esc(shipCfg('out').eta)}</span><b>${r('out')}</b></div>${S.free_delivery?`<div><span>🎁 Orders over ${money(S.free_delivery)}</span><b>FREE</b></div>`:''}<div><span>💳 Payment</span><b>bKash</b></div>`;
+ $('#dl').innerHTML=`<div><span>🏙️ Dhaka city · ${esc(shipCfg('city').eta)}</span><b>${r('city')}</b></div><div><span>🏘️ Dhaka sub-area · ${esc(shipCfg('sub').eta)}</span><b>${r('sub')}</b></div><div><span>📦 Outside Dhaka · ${esc(shipCfg('out').eta)}</span><b>${r('out')}</b></div>${S.free_delivery?`<div><span>🎁 Orders over ${money(S.free_delivery)}</span><b>FREE</b></div>`:''}<div><span>💳 Payment</span><b>Cash on delivery / bKash</b></div>`;
  $('#faqDel').textContent=`Delivery is by Steadfast Courier. Dhaka city ${r('city')} (${shipCfg('city').eta}), Dhaka sub-areas like Savar, Gazipur, Narayanganj ${r('sub')}, outside Dhaka ${r('out')} for up to 1 kg; heavier parcels add ${money(shipCfg('out').x)} per kg. The checkout shows the exact charge for your thana.`+(S.free_delivery?` Free delivery on orders over ${money(S.free_delivery)}.`:'')}
 
 /* ---------- quick view ---------- */
@@ -707,7 +708,7 @@ function openP(id){const p=P.find(x=>x.id===id);if(!p)return;const o=off(p),out=
  <div class="macts">${out?`<a class="btn b-wa full" target="_blank" rel="noopener" href="${waLink('Hello Smart Pet Shop BD, when will this be back in stock?\n• '+name(p)+(p.size?' ('+p.size+')':''))}"><svg class="i"><use href="#i-wa"/></svg>Ask on WhatsApp</a>`:
  `<button class="btn b-gold" data-buynow="${esc(p.id)}">⚡ এখনই কিনুন</button><a class="btn b-wa" target="_blank" rel="noopener" href="${waLink('Hello Smart Pet Shop BD! I want to order:\n• '+name(p)+(p.size?' ('+p.size+')':'')+' × 1 = '+money(p.price)+'\n'+location.origin+'/#p='+p.id)}"><svg class="i"><use href="#i-wa"/></svg>WhatsApp অর্ডার</a>`}</div>
  <div class="mrow">${wishBtn(p).replace('class="wish','class="wish wl2')}<button class="mshare" data-share="${esc(p.id)}">↗ শেয়ার</button><button class="mshare" data-opencart>🛒 কার্ট দেখুন</button></div>
- <div class="perks"><span>✓ 100% original</span><span>🚚 ${zone()?ZN[zone()]+': '+(freeShip()?'ফ্রি':money(shipCharge(zone(),Math.max(pWeight(p),cartWeight()))))+' · '+shipCfg(zone()).eta:'সারা দেশে ডেলিভারি'}</span><span>💳 bKash payment</span><span>💬 Help on WhatsApp</span></div>
+ <div class="perks"><span>✓ 100% original</span><span>🚚 ${zone()?ZN[zone()]+': '+(freeShip()?'ফ্রি':money(shipCharge(zone(),Math.max(pWeight(p),cartWeight()))))+' · '+shipCfg(zone()).eta:'সারা দেশে ডেলিভারি'}</span><span>💵 Cash on delivery</span><span>💬 Help on WhatsApp</span></div>
  ${p.desc_en||p.desc_bn?`<div class="desc">${esc(p.desc_en||p.desc_bn)}</div>`:''}</div>
  ${rel.length?`<div class="rel"><h4>You may also like</h4><div class="rail">${rel.map(card).join('')}</div></div>`:''}`;
  $('#modal').classList.add('open');$('#ov').classList.add('open');document.body.style.overflow='hidden';$('#mbox').scrollTop=0;history.replaceState(null,'','#p='+encodeURIComponent(id));pushRecent(id);renderRecent();
@@ -767,14 +768,14 @@ function wire(){$$('.js-wa').forEach(a=>{a.href=waLink(GEN);a.target='_blank';a.
  $('#phoneTxt').textContent=S.phone;$('#waTxt').textContent=S.phone;if(S.address_en)$('#adrTxt').textContent=S.address_en;if(S.hours_en)$('#hrsTxt').textContent=S.hours_en}
 const nc='?v='+Date.now();
 Promise.all([fetch('data/settings.json'+nc).then(r=>r.json()).catch(()=>({})),fetch('data/products.json'+nc).then(r=>r.json()).catch(()=>[]),fetch('data/reviews.json'+nc).then(r=>r.json()).catch(()=>[])])
-.then(([s,p,r])=>{S=Object.assign(S,s);P=Array.isArray(p)?p:[];P.forEach(x=>{if(x.desc_en)x.desc_en=x.desc_en.replace(/just ?pet ?bd/gi,'Smart Pet Shop BD')});R=Array.isArray(r)?r:[];
+.then(([s,p,r])=>{S=Object.assign(S,s);P=Array.isArray(p)?p:[];P.forEach(x=>{x.image=imgSrc(x.image);if(x.desc_en)x.desc_en=x.desc_en.replace(/just ?pet ?bd/gi,'Smart Pet Shop BD')});R=Array.isArray(r)?r:[];R.forEach(x=>x.image=imgSrc(x.image));
  $('#pcount').dataset.count=P.length;wire();renderBrands();renderRail();render();renderRev();renderDel();renderNotice();renderRecent();syncWish();syncCart();observe();
  const ld={"@context":"https://schema.org","@type":"ItemList","itemListElement":P.filter(p=>!oos(p)).slice(0,60).map((p,i)=>({"@type":"ListItem","position":i+1,"item":{"@type":"Product","name":name(p),"brand":p.brand?{"@type":"Brand","name":p.brand}:undefined,"description":p.desc_en||undefined,"image":p.image?(/^https?:/.test(p.image)?p.image:location.origin+'/'+p.image):location.origin+'/assets/logo.png',"offers":{"@type":"Offer","priceCurrency":"BDT","price":p.price,"availability":"https://schema.org/InStock","seller":{"@type":"Organization","name":"Smart Pet Shop BD"}}}}))};
  const sc=document.createElement('script');sc.type='application/ld+json';sc.textContent=JSON.stringify(ld);document.head.appendChild(sc);
  const m=location.hash.match(/^#p=(.+)/);if(m)openP(decodeURIComponent(m[1]));else if(/^#track/.test(location.hash))openTrack((location.hash.split('=')[1]||'').toUpperCase());});
 observe();
 </script>
-<script src="assets/shop.js?v=2"></script>
-<script src="assets/spsb-live.js?v=2" defer></script>
+<script src="assets/shop.js?v=3"></script>
+<script src="assets/spsb-live.js?v=3" defer></script>
 </body>
 </html>

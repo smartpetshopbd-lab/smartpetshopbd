@@ -60,7 +60,7 @@ export async function onRequestPost({ request, env }) {
 
   // payment (bKash only)
   const pay = b.pay && typeof b.pay === 'object' ? {
-    mode: ['full', 'fee', 'later'].includes(b.pay.mode) ? b.pay.mode : 'later',
+    mode: ['full', 'fee', 'cod'].includes(b.pay.mode) ? b.pay.mode : 'cod',
     kind: clean(b.pay.kind, 12), to: clean(b.pay.to, 20), sender: phone(b.pay.sender), trx: clean(b.pay.trx, 14).toUpperCase().replace(/[^A-Z0-9]/g, ''),
     amount: Math.max(0, Number(b.pay.amount) || 0) } : null;
 
@@ -78,7 +78,7 @@ export async function onRequestPost({ request, env }) {
   if (pay) { o.pay = pay; o.paid = 0; }
   orders.unshift(o);
   await env.DATA.put('store:orders', JSON.stringify(orders.slice(0, 3000)));
-  const payTxt = pay ? (pay.mode === 'later' ? ' · পেমেন্ট পরে' : ` · bKash ${pay.trx} ৳${pay.amount}${pay.trxDup ? ' (TrxID আগেও এসেছে!)' : ''}`) : '';
+  const payTxt = pay ? (pay.mode === 'cod' ? ' · ক্যাশ অন ডেলিভারি' : ` · bKash ${pay.trx} ৳${pay.amount}${pay.trxDup ? ' (TrxID আগেও এসেছে!)' : ''}`) : '';
   await logActivity(env, 'website', `নতুন অর্ডার ${id}: ${items[0].name}${items.length > 1 ? ' +' + (items.length - 1) : ''} · ৳${total}${payTxt}`, 'order');
   return json({ ok: true, id, total, fee, discount });
 }
