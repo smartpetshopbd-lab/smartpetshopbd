@@ -38,7 +38,14 @@ function disc() { const c = couponObj(); if (!c) return 0; const s = subtotal();
 const grand = () => Math.max(0, subtotal() - disc() + shipFee());
 
 /* ---------- geo data ---------- */
-fetch('data/bd-geo.json').then(r => r.json()).then(j => { GEO.d = j.d || []; GEO.ready = true; try { syncCart(); } catch (e) {} }).catch(() => {});
+// District list. A product opened straight from a link (e.g. Facebook) can draw its picker before this arrives,
+// so every picker already on the page is filled in when it loads; a failed load is retried.
+function geoFill() { document.querySelectorAll('select[data-loc="dist"]').forEach(s => { s.innerHTML = distOptions(cust.dist); });
+  document.querySelectorAll('select[data-loc="upz"]').forEach(s => { s.innerHTML = upzOptions(cust.dist, cust.upz); }); }
+function geoLoad(n) { fetch('/data/bd-geo.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { GEO.d = j.d || []; GEO.ready = true; geoFill(); try { syncCart(); } catch (e) {} })
+  .catch(() => { if (n < 4) setTimeout(() => geoLoad(n + 1), 1500 * (n + 1)); }); }
+geoLoad(0);
+document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.loc && !GEO.ready) geoLoad(3); });
 function distOptions(sel) { return `<option value="">জেলা বেছে নিন</option>` + GEO.d.map(r => `<option value="${esc(r[0])}" ${r[0] === sel ? 'selected' : ''}>${esc(r[1])} · ${esc(r[0])}</option>`).join(''); }
 function upzOptions(dist, sel) { const d = GEO.d.find(r => r[0] === dist); if (!d) return `<option value="">আগে জেলা বেছে নিন</option>`;
   const city = d[3].filter(u => u[2] === 'city'), rest = d[3].filter(u => u[2] !== 'city');
@@ -47,10 +54,14 @@ function upzOptions(dist, sel) { const d = GEO.d.find(r => r[0] === dist); if (!
 const distBn = d => (GEO.d.find(r => r[0] === d) || [, d])[1] || d || '';
 const upzBn = (d, u) => { const r = GEO.d.find(x => x[0] === d); const x = r && r[3].find(y => y[0] === u); return x ? x[1] : u || ''; };
 // delivery location picker used in the cart and at checkout
-function locBlock(id) {
-  const z = zone(), w = cartWeight(), c = z && shipCfg(z);
+// p = the product being viewed: its charge is shown as if it were in the cart (it usually is not yet)
+function locBlock(id, p) {
+  const z = zone(), c = z && shipCfg(z), add = p && !cart[p.id] ? p : null;
+  const w = add ? (items().length ? cartWeight() : 0.2) + pWeight(add) : cartWeight();
+  const sub = subtotal() + (add ? +add.price || 0 : 0), fr = +S.free_delivery || 0;
+  const free = fr > 0 && sub >= fr && (S.free_zone !== 'city' || z === 'city'), fee = !z || !sub ? 0 : free ? 0 : shipCharge(z, w);
   return `<div class="loc" id="${id}"><div class="loc-r"><select data-loc="dist" aria-label="District">${distOptions(cust.dist)}</select><select data-loc="upz" aria-label="Thana / Upazila">${upzOptions(cust.dist, cust.upz)}</select></div>
-   <div class="loc-i">${z ? `<span class="zb z-${z}">${ZN[z]}</span><span>🚚 ${freeShip() ? '<b>ফ্রি ডেলিভারি</b>' : `চার্জ <b>${money(shipFee())}</b>`} · ${esc(c.eta)}</span><small>আনুমানিক ওজন ${w < 1 ? Math.round(w * 1000) + ' g' : w.toFixed(1) + ' kg'} · Steadfast Courier</small>` : `<span>📍 জেলা ও থানা বেছে নিলে ডেলিভারি চার্জ দেখাবে</span>`}</div></div>`;
+   <div class="loc-i">${z ? `<span class="zb z-${z}">${ZN[z]}</span><span>🚚 ${free ? '<b>ফ্রি ডেলিভারি</b>' : `চার্জ <b>${money(fee)}</b>`} · ${esc(c.eta)}</span><small>আনুমানিক ওজন ${w < 1 ? Math.round(w * 1000) + ' g' : w.toFixed(1) + ' kg'} · Steadfast Courier</small>` : `<span>📍 জেলা ও থানা বেছে নিলে ডেলিভারি চার্জ দেখাবে</span>`}</div></div>`;
 }
 document.addEventListener('change', e => {
   const k = e.target.dataset.loc; if (!k) return;
