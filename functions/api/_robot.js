@@ -136,14 +136,22 @@ function caption(p, S, origin, head, body = '') {
     .filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+// AI credit counter. Kept in D1 when the shop has it (KV allows only ~1000 writes a day), otherwise in KV.
+let USE_T = false;
+async function useDb(env) { if (!env.DB) return null; if (!USE_T) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_use (day TEXT PRIMARY KEY, j TEXT)').run(); USE_T = true; } return env.DB; }
 export async function addUse(env, neurons, kind) {
-  const k = 'ai:use:' + new Date().toISOString().slice(0, 10); // Cloudflare's free allowance resets at 00:00 UTC
-  const u = await J(env, k, { n: 0, text: 0, img: 0 });
+  const day = new Date().toISOString().slice(0, 10), k = 'ai:use:' + day; // Cloudflare's free allowance resets at 00:00 UTC
+  const u = await getUse(env);
   u.n = Math.round((u.n + neurons) * 10) / 10; u[kind] = (u[kind] || 0) + 1;
-  await env.DATA.put(k, JSON.stringify(u), { expirationTtl: 40 * 86400 });
+  try { const d = await useDb(env); if (d) { await d.prepare('INSERT OR REPLACE INTO ai_use (day, j) VALUES (?, ?)').bind(day, JSON.stringify(u)).run(); return u; } } catch (e) {}
+  try { await env.DATA.put(k, JSON.stringify(u), { expirationTtl: 40 * 86400 }); } catch (e) {}
   return u;
 }
-export const getUse = env => J(env, 'ai:use:' + new Date().toISOString().slice(0, 10), { n: 0, text: 0, img: 0 });
+export async function getUse(env) {
+  const day = new Date().toISOString().slice(0, 10);
+  try { const d = await useDb(env); if (d) { const r = await d.prepare('SELECT j FROM ai_use WHERE day = ?').bind(day).first(); if (r) return JSON.parse(r.j); } } catch (e) {}
+  return J(env, 'ai:use:' + day, { n: 0, text: 0, img: 0 });
+}
 
 export async function aiCopy(env, p, S, origin, opts = {}) {
   if (!env.AI) return templateCopy(p, S, origin);

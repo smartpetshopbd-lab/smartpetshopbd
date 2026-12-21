@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="UTF-8"><meta name="robots" content="noindex, nofollow"><title>Content card renderer</title></head>
+<body style="margin:0;background:#111">
+<!-- Used by the AI content studio workflow (GitHub Actions + headless Chrome) to draw the photo card, same code as the admin. -->
+<script src="/assets/content-card.js?v=1"></script>
+<script>
+window.renderCard = async o => { const c = document.createElement('canvas'); await SPSBCard.render(c, o); document.body.appendChild(c); c.style.width = '40vw'; return c.toDataURL('image/jpeg', 0.92); };
+</script>
+</body></html>
