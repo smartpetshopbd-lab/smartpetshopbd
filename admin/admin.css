@@ -512,3 +512,19 @@ html.dense .btn{padding:8px 14px}html.dense input,html.dense select,html.dense t
 /* pull to refresh */
 .ptr{position:fixed;top:0;left:50%;z-index:60;width:42px;height:42px;border-radius:50%;background:var(--g1);color:var(--on1);display:grid;place-items:center;font-size:1.3rem;font-weight:800;opacity:0;transform:translate(-50%,-50px);transition:opacity .2s;pointer-events:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
 .ptr i{font-style:normal}.ptr.ready{box-shadow:0 0 0 6px rgba(var(--prgb),.25)}.ptr.spin{animation:spin .8s linear infinite;transform:translate(-50%,30px)!important;opacity:1!important}
+/* ---- AI content studio ---- */
+.cshero{background:linear-gradient(135deg,rgba(249,115,22,.18),rgba(219,39,119,.16))}
+.cbrain{width:96px;height:96px;border-radius:30px;display:grid;place-items:center;font-size:52px;background:linear-gradient(135deg,#f97316,#db2777);box-shadow:0 18px 40px -12px rgba(219,39,119,.6)}
+.rbhero:not(.off) .cbrain{animation:float 3s ease-in-out infinite}
+.clogs{max-height:440px;overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:4px}
+.clog{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:8px 6px;border-radius:12px;animation:fadeUp .35s both}
+.clog:first-child{background:rgba(var(--prgb),.08)}
+.clog i{font-style:normal;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--card2);font-size:15px}
+.clog span{font-size:.88rem;line-height:1.5}.clog a{font-size:.8rem;color:var(--teal);font-weight:700}.clog small{display:block;color:var(--mut);font-size:.72rem;margin-top:2px}
+.cposts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.cpost{border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+.cimg{position:relative;aspect-ratio:4/5;background:var(--card2)}.cimg img{width:100%;height:100%;object-fit:cover;display:block}
+.cimg .tag{position:absolute;top:10px;left:10px}
+.cph{display:grid;place-items:center;align-content:center;gap:6px;height:100%;color:var(--mut);background:linear-gradient(135deg,rgba(249,115,22,.15),rgba(219,39,119,.15));border-radius:16px}.cph span{font-size:40px}
+.cb{padding:12px;display:flex;flex-direction:column;gap:4px}.cb b{font-size:.98rem;line-height:1.35}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

@@ -1,0 +1,30 @@
+# AI content studio: every 30 minutes asks the shop whether one of today's 2-3 story-post times has come.
+# If yes (and auto posting is switched on in the admin), the shop researches and writes a post, this job draws the
+# photo card in headless Chrome and the shop publishes it on the Facebook page. Run by hand with "drafts" to only
+# make drafts for review. No secrets are needed (GitHub OIDC).
+name: AI content studio
+on:
+  schedule:
+    - cron: '22,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      drafts:
+        description: 'Only make this many drafts (nothing is published)'
+        required: false
+        default: '0'
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: content, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Make (and publish) a story post if one is due
+        env:
+          DRAFTS: ${{ github.event.inputs.drafts || '0' }}
+        run: node scripts/content-run.mjs
