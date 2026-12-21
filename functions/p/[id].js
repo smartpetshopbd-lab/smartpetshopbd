@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env, params }) {
         shippingDetails: { '@type': 'OfferShippingDetails', shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BD' } } } },
     { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Smart Pet Shop BD', item: PUBLIC + '/' },
-      { '@type': 'ListItem', position: 2, name: cat[0], item: PUBLIC + '/#shop' },
+      { '@type': 'ListItem', position: 2, name: cat[0], item: `${PUBLIC}/c/${p.cat}` },
       { '@type': 'ListItem', position: 3, name, item: url }] }] };
   const related = all.filter(x => x.id !== p.id && x.cat === p.cat && x.stock !== false).slice(0, 8);
   const shop = `${PUBLIC}/#p=${encodeURIComponent(p.id)}`;
@@ -38,14 +38,14 @@ main{max-width:980px;margin:22px auto;padding:0 16px}.g{display:grid;grid-templa
 .wa{background:#22c35e}.d{white-space:pre-line;color:#5a4030}.rel{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}.rel a{background:#fff;border-radius:14px;padding:10px;text-decoration:none;font-size:.85rem}
 .rel img{width:100%;aspect-ratio:1;object-fit:contain}@media(max-width:700px){.g{grid-template-columns:1fr}.rel{grid-template-columns:repeat(2,1fr)}}footer{text-align:center;color:#8a6f5a;padding:30px 10px;font-size:.9rem}</style></head>
 <body><header><a href="/"><img src="/assets/logo-sm.webp" alt="Smart Pet Shop BD logo"></a><a href="/" style="text-decoration:none"><b>Smart Pet Shop BD</b></a></header>
-<main><nav style="font-size:.85rem;margin-bottom:10px"><a href="/">Home</a> › <a href="/#shop">${esc(cat[0])}</a> › ${esc(name)}</nav>
+<main><nav style="font-size:.85rem;margin-bottom:10px"><a href="/">Home</a> › <a href="/c/${esc(p.cat)}">${esc(cat[0])}</a> › ${esc(name)}</nav>
 <div class="g"><img src="${esc(img(p).replace(PUBLIC, ''))}" alt="${esc(name)}${p.size ? ' ' + esc(p.size) : ''}" width="600" height="600">
 <div>${p.brand ? `<div class="br">${esc(p.brand)}</div>` : ''}<h1>${esc(name)}${p.size ? ` <small style="font-weight:500">(${esc(p.size)})</small>` : ''}</h1>
 ${p.name_bn ? `<p lang="bn">${esc(p.name_bn)}</p>` : ''}<div class="pr">৳${esc(p.price)}${+p.old > +p.price ? `<s>৳${esc(p.old)}</s>` : ''}</div>
 <p>${stock ? '✅ In stock · স্টকে আছে' : '⛔ Out of stock · স্টকে নেই'} · 100% original · Cash on delivery · Home delivery all over Bangladesh</p>
 <a class="btn" href="${shop}">🛒 Order now / অর্ডার করুন</a><a class="btn wa" href="https://wa.me/${esc(S.whatsapp || '8801993494578')}?text=${encodeURIComponent('Hello Smart Pet Shop BD! I want: ' + name + (p.size ? ' (' + p.size + ')' : '') + '\n' + url)}">WhatsApp</a>
 <h2 style="font-size:1.1rem;margin-top:22px">Details</h2><div class="d">${esc(String(p.desc_en || '').slice(0, 2500))}</div>${p.desc_bn ? `<div class="d" lang="bn">${esc(String(p.desc_bn).slice(0, 2500))}</div>` : ''}</div></div>
-${related.length ? `<h2 style="font-size:1.2rem;margin-top:28px">More ${esc(cat[0])}</h2><div class="rel">${related.map(r => `<a href="/p/${encodeURIComponent(r.id)}"><img loading="lazy" src="${esc(img(r).replace(PUBLIC, ''))}" alt="${esc(pname(r))}"><div>${esc(pname(r))}</div><b>৳${esc(r.price)}</b></a>`).join('')}</div>` : ''}
+${related.length ? `<h2 style="font-size:1.2rem;margin-top:28px">More <a href="/c/${esc(p.cat)}">${esc(cat[0])}</a></h2><div class="rel">${related.map(r => `<a href="/p/${encodeURIComponent(r.id)}"><img loading="lazy" src="${esc(img(r).replace(PUBLIC, ''))}" alt="${esc(pname(r))}"><div>${esc(pname(r))}</div><b>৳${esc(r.price)}</b></a>`).join('')}</div>` : ''}
 <p style="margin-top:26px">Smart Pet Shop BD (স্মার্ট পেট শপ বিডি) is a trusted pet shop in Chak Mirpur, Dhaka 1216 for original cat food, cat litter, treats, toys and pet supplies. Call / WhatsApp 01993-494578.</p></main>
 <footer>© Smart Pet Shop BD · <a href="/">smartpetshopbd.pages.dev</a> · <a href="https://www.facebook.com/profile.php?id=61591828791147">Facebook</a></footer></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
