@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
-    static final String VERSION = "1.6";
+    static final String VERSION = "1.7";
     static final String CHANNEL = "spsb_alerts";
     int notifId = 1;
 
@@ -205,6 +205,13 @@ public class MainActivity extends Activity {
         if (it == null || it.getData() == null) return false;
         Uri d = it.getData();
         if (!"spsbadmin".equals(d.getScheme())) return false;
+        if ("open".equals(d.getHost())) { // app icon shortcut: spsbadmin://open/<section>
+            String sec = d.getPath() == null ? "" : d.getPath().replace("/", "");
+            if (!sec.matches("[a-z]{2,20}")) sec = "dashboard";
+            if (web.getUrl() == null) web.loadUrl(HOME + "#" + sec);
+            else web.evaluateJavascript("location.hash='" + sec + "'", null);
+            return true;
+        }
         String sess = d.getQueryParameter("s");
         if (sess == null || sess.isEmpty() || !sess.matches("[A-Za-z0-9_\\-.]+")) {
             // New sign-in: the panel collects the session itself with its one-time code.
