@@ -1,14 +1,17 @@
 // AI poster studio (Cloudflare Workers AI, free daily allowance of 10,000 neurons).
 // POST {action:'copy', pid, note}  -> Bangla headline, sub-line, button text and Facebook caption
 // POST {action:'bg', pid, prompt}  -> AI background picture (data URL)
-// GET -> today's usage
+// POST {action:'cut', pid, png}   -> keeps the product cut-out PNG made in the browser (for the robot and next time)
+// GET -> today's usage (?cuts=1 also returns the saved cut-outs: pid -> { img, src })
 import { json, getAdmin, denied } from './_util.js';
-import { aiCopy, aiBackground, getUse, siteData, PUBLIC, AI_DAILY } from './_robot.js';
+import { aiCopy, aiBackground, getUse, siteData, getCuts, saveCut, PUBLIC, AI_DAILY } from './_robot.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
   const use = env.DATA ? await getUse(env) : { n: 0 };
-  return json({ ok: true, on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, chat: use.chat || 0, limit: AI_DAILY });
+  const out = { ok: true, on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, chat: use.chat || 0, limit: AI_DAILY };
+  if (env.DATA && new URL(request.url).searchParams.get('cuts')) out.cuts = await getCuts(env);
+  return json(out);
 }
 export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
@@ -20,6 +23,11 @@ export async function onRequestPost({ request, env }) {
     if (!p) return json({ ok: false, error: 'product not found' }, 404);
     const c = await aiCopy(env, p, S || {}, PUBLIC, { note: String(b.note || '').slice(0, 200) });
     return json({ ok: true, ...c });
+  }
+  if (b.action === 'cut') {
+    if (!p) return json({ ok: false, error: 'product not found' }, 404);
+    const c = await saveCut(env, p.id, p.image, String(b.png || '').replace(/^data:image\/png;base64,/, ''));
+    return c ? json({ ok: true, cut: c }) : json({ ok: false, error: 'bad image' }, 400);
   }
   if (b.action === 'bg') {
     if (!env.AI) return json({ ok: false, error: 'AI এখনো চালু হয়নি' }, 400);

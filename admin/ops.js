@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '2.1';
+  const WEB_BUILD = '2.2';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -91,7 +91,15 @@
   };
 
   /* =================== shared: render + publish =================== */
-  async function renderJob(job) { const c = document.createElement('canvas'); await PE().render(c, job); return c.toDataURL('image/jpeg', 0.9); }
+  const savingCut = new Set();
+  async function renderJob(job) {
+    const c = document.createElement('canvas'); await PE().render(c, job);
+    if (c._freshCut && job.p && job.p.id && !job.p.cut && !savingCut.has(job.p.id + job.p.image)) { savingCut.add(job.p.id + job.p.image); // first AI cut-out of this product: keep it, so next time (and the robot) it is instant
+      job.p.cut = 'pending';
+      api('ai', { body: { action: 'cut', pid: job.p.id, png: c._freshCut } }).then(j => { job.p.cut = '/' + j.cut.img; (AS.cuts = AS.cuts || {})[job.p.id] = j.cut; }).catch(() => { job.p.cut = ''; });
+    }
+    return c.toDataURL('image/jpeg', 0.92);
+  }
   async function robotInfo(force) { if (!ST.robot || force) ST.robot = await api('robot'); return ST.robot; }
   async function publishModal(url, job, onDone) {
     let R = null; try { R = await robotInfo(); } catch (e) {}
@@ -236,7 +244,7 @@
   const AS = { pid: '', style: 'auto', size: 'portrait', n: 3, aiText: true, aiBg: false, scene: '', note: '', out: [] };
   VIEWS.assistant = async arg => {
     if (arg) AS.pid = arg;
-    let ai = { on: false, used: 0, limit: 10000 }; try { ai = await api('ai'); } catch (e) {}
+    let ai = { on: false, used: 0, limit: 10000 }; try { ai = await api('ai?cuts=1'); AS.cuts = ai.cuts || {}; } catch (e) {}
     AS.ai = ai;
     const stock = ST.products.filter(p => p.stock !== false && p.image && +p.price > 0);
     if (!AS.pid || !ST.products.find(p => p.id === AS.pid)) AS.pid = (stock.find(p => p.featured) || stock[0] || {}).id || '';
@@ -280,10 +288,10 @@
       let copy = null;
       if (AS.aiText) { try { copy = await api('ai', { body: { action: 'copy', pid: p.id, note: AS.note } }); } catch (e) {} }
       let bg = '';
-      if (style === 'scene') { try { const b = await api('ai', { body: { action: 'bg', pid: p.id, prompt: AS.scene } }); bg = b.image; } catch (e) { style = 'aurora'; } }
-      const img = imgUrl(p.image).replace(/^\.\.\//, '/');
+      if (style === 'scene') { try { const b = await api('ai', { body: { action: 'bg', pid: p.id, prompt: AS.scene } }); bg = b.image; } catch (e) { style = 'neon'; } }
+      const img = imgUrl(p.image).replace(/^\.\.\//, '/'), cut = (AS.cuts || {})[p.id];
       const job = { style, size: AS.size, bg, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', feats: copy && copy.feats || [], caption: copy ? copy.caption : `🐾 ${pname(p)}\n✅ ১০০% অরিজিনাল · 🚚 সারা দেশে হোম ডেলিভারি\n💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
-        p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', price: +p.price, old: +p.old || 0, image: img }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
+        p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
       AS.out[i] = { job, url: await renderJob(job) };
     } catch (e) { AS.out[i] = { err: e.message }; }
     drawOut(v);
@@ -318,7 +326,7 @@
       const keys = Object.keys(PE().STYLES).filter(k => k !== 'scene');
       let styles;
       if (AS.style === 'auto') { styles = keys.sort(() => Math.random() - 0.5).slice(0, AS.n); if (AS.aiBg && AS.ai.on) styles[0] = 'scene'; }
-      else styles = Array(AS.n).fill(AS.style === 'scene' && !AS.ai.on ? 'aurora' : AS.style);
+      else styles = Array(AS.n).fill(AS.style === 'scene' && !AS.ai.on ? 'neon' : AS.style);
       if (AS.style !== 'auto' && AS.style !== 'scene' && AS.aiBg && AS.ai.on && AS.n > 1) styles[AS.n - 1] = 'scene';
       AS.out = styles.map(() => ({})); drawOut(v); busy(e.target, true);
       await Promise.all(styles.map((st, i) => makeOne(i, st, v)));

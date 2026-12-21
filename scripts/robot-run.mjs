@@ -18,7 +18,7 @@ const plan = await call('GET');
 console.log('plan:', JSON.stringify({ due: plan.due, why: plan.why, slot: plan.slot, product: plan.job && plan.job.p.name, style: plan.job && plan.job.style }));
 if (!plan.due) process.exit(0);
 
-let image, error;
+let image, cut, error;
 try {
   execSync('npm i --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium && sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null', { stdio: 'inherit' });
   const { chromium } = await import('playwright');
@@ -26,8 +26,9 @@ try {
   const page = await browser.newPage();
   await page.goto(SITE + '/assets/poster-render.html', { waitUntil: 'networkidle' });
   image = await page.evaluate(job => window.renderJob(job), plan.job);
+  cut = await page.evaluate(() => window.lastCut);
   await browser.close();
 } catch (e) { error = String(e.message || e); console.error(e); }
-const res = await call('POST', { jobId: plan.job.jobId, image, error });
+const res = await call('POST', { jobId: plan.job.jobId, image, cut, error });
 console.log('published:', JSON.stringify(res.post || res));
 if (error) process.exit(1);

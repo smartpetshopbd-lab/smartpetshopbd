@@ -1,11 +1,15 @@
 // Shared logic for the poster robot and the AI poster studio.
 // KV keys: robot:cfg (settings), robot:state (today's slots, what was posted when), robot:posts (published posters),
-//          sys:fb (Facebook Page id + token, never sent to the browser), ai:use:YYYY-MM-DD (daily AI usage).
+//          sys:fb (Facebook Page id + token, never sent to the browser), ai:use:YYYY-MM-DD (daily AI usage),
+//          ai:cuts (product cut-outs made by the AI background-removal model in a browser: pid -> { img, src, t }).
 import { today, logActivity } from './_util.js';
 
 export const GRAPH = 'https://graph.facebook.com/v25.0';
 export const PUBLIC = 'https://smartpetshopbd.pages.dev'; // links in captions always point at the live shop
-export const STYLE_KEYS = ['studio', 'noir', 'burst', 'pastel', 'split', 'aurora'];
+export const STYLE_KEYS = ['clean', 'blush', 'fresh', 'luxe', 'bold', 'magazine', 'neon'];
+// styles of the earlier poster engine, kept so saved robot settings still work
+export const OLD_STYLE = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel: 'blush', split: 'magazine', aurora: 'neon' };
+const fixStyles = a => [...new Set((a || []).map(s => OLD_STYLE[s] || s).filter(s => STYLE_KEYS.includes(s)))];
 export const CFG_DEF = { on: true, perDay: 4, times: ['10:00', '13:30', '17:00', '20:30'], site: true, fb: true, aiText: true, aiBg: true,
   styles: STYLE_KEYS.slice(), size: 'portrait', exclude: [], pin: [] };
 const TEXT_MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fp8-fast'];
@@ -15,12 +19,16 @@ export const AI_DAILY = 10000;
 const J = async (env, k, d) => { try { return JSON.parse(await env.DATA.get(k) || 'null') ?? d; } catch (e) { return d; } };
 const P = (env, k, v) => env.DATA.put(k, JSON.stringify(v));
 
-export async function getCfg(env) { return Object.assign({}, CFG_DEF, await J(env, 'robot:cfg', {})); }
+export async function getCfg(env) {
+  const c = Object.assign({}, CFG_DEF, await J(env, 'robot:cfg', {}));
+  c.styles = fixStyles(c.styles); if (!c.styles.length) c.styles = STYLE_KEYS.slice();
+  return c;
+}
 export async function saveCfg(env, c) {
   const n = Object.assign({}, CFG_DEF, c);
   n.perDay = Math.max(1, Math.min(6, +n.perDay || 4));
   n.times = (Array.isArray(n.times) ? n.times : CFG_DEF.times).filter(t => /^\d{2}:\d{2}$/.test(t)).slice(0, 6).sort();
-  n.styles = (n.styles || []).filter(s => STYLE_KEYS.includes(s)); if (!n.styles.length) n.styles = STYLE_KEYS.slice();
+  n.styles = fixStyles(n.styles); if (!n.styles.length) n.styles = STYLE_KEYS.slice();
   n.size = ['post', 'portrait', 'story'].includes(n.size) ? n.size : 'portrait';
   n.exclude = (n.exclude || []).map(String).slice(0, 500); n.pin = (n.pin || []).map(String).slice(0, 50);
   await P(env, 'robot:cfg', n); return n;
@@ -180,6 +188,20 @@ export async function aiBackground(env, p, prompt) {
   return r && r.image ? r.image : null; // base64 JPEG
 }
 
+/* ---------- product cut-outs (made once by the AI model in a browser, kept as PNG) ---------- */
+export const getCuts = env => J(env, 'ai:cuts', {});
+export async function saveCut(env, pid, src, b64) {
+  if (!pid || !b64 || b64.length < 500 || b64.length > 6_000_000) return null;
+  const name = `cut-${String(pid).replace(/[^a-z0-9-]/gi, '').slice(0, 60)}-${Date.now().toString(36)}.png`;
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  await env.DATA.put('img:images/u/' + name, bin, { metadata: { type: 'image/png' } });
+  const cuts = await getCuts(env); const old = cuts[pid];
+  cuts[pid] = { img: 'images/u/' + name, src: String(src || '').slice(0, 400), t: Date.now() };
+  await P(env, 'ai:cuts', cuts);
+  if (old && old.img) await env.DATA.delete('img:' + old.img).catch(() => {});
+  return cuts[pid];
+}
+
 /* ---------- storage + publishing ---------- */
 export async function saveImage(env, b64, prefix) {
   const name = `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}.jpg`;
@@ -220,7 +242,8 @@ export async function buildJob(env, request, cfg, st, { pid, style } = {}) {
   let bg = '';
   if (st2 === 'scene') { try { const b = await aiBackground(env, p); if (b) bg = '/' + await saveImage(env, b, 'aibg'); } catch (e) {} }
   const img = /^https:\/\//.test(p.image) && !p.image.startsWith(origin) ? '/api/img?u=' + encodeURIComponent(p.image) : '/' + String(p.image).replace(/^\//, '');
-  return { jobId: 'j' + Date.now().toString(36), style: bg || st2 !== 'scene' ? st2 : 'aurora', size: cfg.size, bg, ...copy,
-    p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', price: +p.price, old: +p.old || 0, image: img },
+  const cut = (await getCuts(env))[p.id];
+  return { jobId: 'j' + Date.now().toString(36), style: bg || st2 !== 'scene' ? st2 : 'neon', size: cfg.size, bg, ...copy,
+    p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' },
     shop: { phone: (S && S.phone) || '', site: new URL(pub).host } };
 }
