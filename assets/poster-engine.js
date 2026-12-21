@@ -97,6 +97,24 @@
     }
     x.putImageData(id, 0, 0); return c;
   }
+  // Smooth, clean edge: the AI mask (made at model size) is scaled up to the full photo with high-quality
+  // interpolation, softened by a sub-pixel blur and pushed through a smoothstep curve. That removes the
+  // stair-steps and wobble that showed when the cut-out was enlarged on a poster.
+  function applyMask(photo, mask, maxSide = 2000) {
+    const k = Math.min(1, maxSide / Math.max(photo.width, photo.height)), W = Math.round(photo.width * k), H = Math.round(photo.height * k);
+    const m = document.createElement('canvas'); m.width = W; m.height = H; const mx = m.getContext('2d');
+    mx.imageSmoothingEnabled = true; mx.imageSmoothingQuality = 'high';
+    mx.filter = `blur(${Math.max(0.6, W / mask.width * 0.55).toFixed(2)}px)`; mx.drawImage(mask, 0, 0, W, H); mx.filter = 'none';
+    const out = document.createElement('canvas'); out.width = W; out.height = H; const ox = out.getContext('2d');
+    ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high'; ox.drawImage(photo, 0, 0, W, H);
+    let md, od; try { md = mx.getImageData(0, 0, W, H); od = ox.getImageData(0, 0, W, H); } catch (e) { return null; }
+    const a = md.data, o = od.data;
+    for (let i = 3; i < o.length; i += 4) {
+      let t = (a[i] / 255 - 0.3) / 0.4; t = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); // smoothstep 0.3..0.7
+      o[i] = Math.round(t * 255);
+    }
+    ox.putImageData(od, 0, 0); return out;
+  }
   async function aiCut(img) {
     const lib = await aiLib();
     const src = toCanvas(img, 1024);
@@ -107,7 +125,8 @@
     });
     const bmp = await createImageBitmap(out);
     const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-    const t = trim(cleanAlpha(c));
+    const full = applyMask(img, c);
+    const t = trim(full || cleanAlpha(c));
     if (!t) throw new Error('empty cut');
     return t;
   }
@@ -143,20 +162,22 @@
       if (n) px[p * 4 + 3] = Math.min(px[p * 4 + 3], 255 - n * 26);
     }
     x.putImageData(d, 0, 0);
-    return trim(c);
+    return trim(applyMask(img, c) || c);
   }
   const cutCache = new Map();
+  // bigger original for shop photos stored as outside links (they were saved at 500px): ask our image copy for the HD version
+  const hd = src => !src || src.startsWith('data:') || !src.includes('/api/img?u=') || src.includes('&hd=1') ? src : src + '&hd=1';
   // returns { c: canvas, cut: true|false, fresh: dataURL of a new AI cut (to be saved on the server) }
   async function productArt(p, opt = {}) {
     const key = (p.cut || '') + '|' + (p.image || '');
     if (cutCache.has(key)) return cutCache.get(key);
     const job = (async () => {
-      if (p.cut) { const ci = await loadImg(p.cut); if (ci) { const t = trim(toCanvas(ci, 1400)); if (t) return { c: sharpen(t, 0.18), cut: true }; } }
-      const img = await loadImg(p.image); if (!img) return null;
+      if (p.cut) { const ci = await loadImg(p.cut); if (ci) { const t = trim(toCanvas(ci, 2000)); if (t) return { c: t.width < 900 ? sharpen(t, 0.18) : t, cut: true }; } }
+      const img = (await loadImg(hd(p.image))) || (await loadImg(p.image)); if (!img) return null;
       if (opt.ai !== false && PE.aiCut !== false) {
-        try { const t = await aiCut(img); return { c: sharpen(t), cut: true, fresh: t.toDataURL('image/png') }; } catch (e) { console.warn('AI cut-out failed, using fallback', e); }
+        try { const t = await aiCut(img); return { c: t.width < 900 ? sharpen(t, 0.22) : t, cut: true, fresh: t.toDataURL('image/png') }; } catch (e) { console.warn('AI cut-out failed, using fallback', e); }
       }
-      const f = floodCut(img); if (f) return { c: sharpen(f), cut: true };
+      const f = floodCut(img); if (f) return { c: f.width < 900 ? sharpen(f, 0.22) : f, cut: true };
       return { c: sharpen(toCanvas(img, 1100), 0.25), cut: false };
     })();
     cutCache.set(key, job);
@@ -303,7 +324,7 @@
     x.save(); x.translate(cx, bottom - h * 0.01); x.scale(1, 0.13);
     const g = x.createRadialGradient(0, 0, 0, 0, 0, w * 0.6); g.addColorStop(0, o.shadow || 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g; x.beginPath(); x.arc(0, 0, w * 0.6, 0, 7); x.fill(); x.restore();
-    if (o.reflect) { x.save(); x.globalAlpha = 0.14; x.translate(0, bottom * 2); x.scale(1, -1); x.drawImage(src, X, Y, w, h); x.restore();
+    if (o.reflect && false) { x.save(); x.globalAlpha = 0.14; x.translate(0, bottom * 2); x.scale(1, -1); x.drawImage(src, X, Y, w, h); x.restore();
       x.save(); const rg = x.createLinearGradient(0, bottom, 0, bottom + h * 0.4); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, o.reflect); x.fillStyle = rg; x.fillRect(X - 4, bottom, w + 8, h * 0.42); x.restore(); }
     x.save(); x.shadowColor = o.drop || 'rgba(0,0,0,.26)'; x.shadowBlur = Math.max(20, w * 0.08); x.shadowOffsetY = w * 0.03; x.drawImage(src, X, Y, w, h); x.restore();
     return { X, Y, w, h };
@@ -807,7 +828,7 @@
     await fonts();
     const [W, H] = SIZES[job.size] || SIZES.post;
     canvas.width = W; canvas.height = H;
-    const x = canvas.getContext('2d'); x.clearRect(0, 0, W, H);
+    const x = canvas.getContext('2d'); x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     const j = Object.assign({ shop: {} }, job);
     j.p = Object.assign({ name: '' }, job.p || {});
     j.head = j.head || j.p.name;

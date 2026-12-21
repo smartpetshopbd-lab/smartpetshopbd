@@ -41,7 +41,7 @@ export async function onRequestPost({ request, env }) {
   if (img.length < 1000 || img.length > 4_000_000) return json({ ok: false, error: 'bad image' }, 400);
   const j = st.claim.job;
   if (b.cut && j.pid) { // the robot made a fresh AI cut-out: keep it for next time
-    try { const prods = await siteData(env, request, 'products.json'); const p = (prods || []).find(x => x.id === j.pid); if (p) await saveCut(env, p.id, p.image, String(b.cut).replace(/^data:image\/png;base64,/, ''), b.cutBy === 'server' ? 'server' : 'browser'); } catch (e) {}
+    try { const prods = await siteData(env, request, 'products.json'); const p = (prods || []).find(x => x.id === j.pid); if (p) await saveCut(env, p.id, p.image, String(b.cut).replace(/^data:image\/png;base64,/, ''), b.cutBy === 'server' ? 'server' : 'browser', 2); } catch (e) {}
   }
   const post = await publish(env, new URL(request.url).origin, { b64: img, pid: j.pid, name: j.name, price: j.price, head: j.head, caption: j.caption, style: b.style || j.style, by: 'robot', site: cfg.site, fb: cfg.fb });
   if (b.why) await logActivity(env, 'রোবট', 'AI ডিজাইনার সেরা ড্রাফট বেছেছে: ' + String(b.why).slice(0, 160), 'robot');

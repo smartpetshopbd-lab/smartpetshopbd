@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   }
   if (b.action === 'cut') {
     if (!p) return json({ ok: false, error: 'product not found' }, 404);
-    const c = await saveCut(env, p.id, p.image, String(b.png || '').replace(/^data:image\/png;base64,/, ''));
+    const c = await saveCut(env, p.id, p.image, String(b.png || '').replace(/^data:image\/png;base64,/, ''), 'browser', +b.v === 2 ? 2 : 1);
     return c ? json({ ok: true, cut: c }) : json({ ok: false, error: 'bad image' }, 400);
   }
   if (b.action === 'design') {
