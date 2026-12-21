@@ -5,10 +5,10 @@
 
 /* ---------- delivery zones & charges ---------- */
 const GEO = { d: [], ready: false };
-const ZN = { city: 'ঢাকা সিটি', sub: 'ঢাকার আশেপাশে (সাব-এরিয়া)', out: 'ঢাকার বাইরে' };
+const ZN = { city: 'ঢাকা সিটি', sub: 'ঢাকা জেলার উপজেলা', out: 'ঢাকার বাইরে' };
 const ZN_EN = { city: 'Dhaka city', sub: 'Dhaka sub-area', out: 'Outside Dhaka' };
-// Steadfast merchant rates from Dhaka (Dec 2026): ≤0.5kg h, ≤1kg k1, +x per extra kg (1.2kg allowance). Admin can override in settings.ship.
-const SHIP_DEF = { city: { h: 65, k1: 75, x: 20, eta: '১-২ দিন' }, sub: { h: 105, k1: 105, x: 20, eta: '২-৩ দিন' }, out: { h: 115, k1: 135, x: 20, eta: '২-৪ দিন' } };
+// Same rates as the MeowNest site (Dec 2026): ≤0.5kg h, ≤1kg k1, +x per kg after 1kg; parcel weight = 0.2kg packing + items. Admin can override in settings.ship.
+const SHIP_DEF = { city: { h: 70, k1: 70, x: 20, eta: '১-২ দিন' }, sub: { h: 90, k1: 90, x: 20, eta: '২-৩ দিন' }, out: { h: 110, k1: 130, x: 20, eta: '২-৪ দিন' } };
 const shipCfg = z => Object.assign({}, SHIP_DEF[z] || SHIP_DEF.out, (S.ship && S.ship[z]) || {});
 function pWeight(p) {
   if (+p.weight > 0) return +p.weight;
@@ -16,11 +16,10 @@ function pWeight(p) {
   if ((m = s.match(/([\d.]+)\s*kg/))) return +m[1];
   if ((m = s.match(/([\d.]+)\s*(g|gm|gram|grams|ml)\b/))) return m[1] / 1000;
   if ((m = s.match(/([\d.]+)\s*(l|ltr|liter|litre)\b/))) return m[1] * 0.6;
-  const n = Math.min(+((s.match(/(\d+)\s*(pc|pcs|pair|tab|pipette)/) || [])[1] || 1), 5);
-  return ({ beds: 1.2, scratch: 1.5, travel: 1.2, litter: 1, bowls: 0.4 }[p.cat] || 0.2) * n;
+  return 0.3;
 }
-const cartWeight = () => items().reduce((a, x) => a + pWeight(x.p) * x.q, 0);
-function shipCharge(z, w) { const c = shipCfg(z); if (w <= 0.5) return +c.h; return +c.k1 + Math.ceil(Math.max(0, w - 1.2) - 1e-9) * +c.x; }
+const cartWeight = () => { const it = items(); return it.length ? 0.2 + it.reduce((a, x) => a + pWeight(x.p) * x.q, 0) : 0; };
+function shipCharge(z, w) { const c = shipCfg(z); if (w <= 0.5) return +c.h; return +c.k1 + Math.ceil(Math.max(0, w - 1) - 1e-9) * +c.x; }
 function zoneOf(dist, upz) { const d = GEO.d.find(r => r[0] === dist); if (!d) return null; const u = d[3].find(r => r[0] === upz); return (u && u[2]) || d[2]; }
 const zone = () => zoneOf(cust.dist, cust.upz);
 const freeShip = () => { const s = subtotal(), fr = +S.free_delivery || 0; return fr > 0 && s >= fr && (S.free_zone !== 'city' || zone() === 'city'); };
