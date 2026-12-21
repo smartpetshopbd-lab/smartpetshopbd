@@ -59,6 +59,7 @@ document.addEventListener('change', e => {
   localStorage.setItem('spsCust', JSON.stringify(cust));
   if ($('#drawer').classList.contains('open')) drawCart();
   if ($('#co').classList.contains('open')) coDraw();
+  if ($('#modal').classList.contains('page')) { const m = location.hash.match(/^#p=(.+)/), st = $('#mbox').scrollTop; if (m) { openP(decodeURIComponent(m[1]), true); $('#mbox').scrollTop = st; } }
 });
 
 /* ---------- checkout ---------- */
