@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css?v=9">
 <script src="themes.js?v=1"></script>
-<script src="i18n.js?v=3"></script>
+<script src="i18n.js?v=4"></script>
 <script>if(/SPSAdminApp|Android/i.test(navigator.userAgent)||localStorage.getItem('spsb_lite')==='1')document.documentElement.classList.add('lite')</script>
 </head>
 <body>
@@ -61,6 +61,7 @@
     <div class="search glass" id="gsWrap"><span>⌕</span><input id="gsearch" placeholder="অর্ডার, ফোন, প্রোডাক্ট, সেকশন খুঁজুন…"></div>
     <span class="sp"></span>
     <span class="pill live" id="livePill"><i></i><span>লাইভ</span></span>
+    <button class="ibtn tb only-m" id="mSearch" title="খুঁজুন (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
     <button class="ibtn tb lang" id="langBtn" data-noi18n title="Language / ভাষা"><span class="l-en">EN</span><span class="l-bn">বাং</span></button>
     <button class="ibtn tb" id="themeBtn" title="Dark / Light"><svg class="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g></svg></button>
     <button class="ibtn bell" id="bellBtn" title="নোটিফিকেশন">🔔<b id="bellN" class="hidden">0</b></button>
@@ -85,11 +86,12 @@
 <div id="modal" class="modal hidden"><div class="modal-in glass" id="modalBody"></div></div>
 <div id="toast" class="toast"></div>
 
-<script src="../assets/poster-engine.js?v=4" defer></script>
-<script src="app.js?v=12" defer></script>
+<script src="../assets/poster-engine.js?v=5" defer></script>
+<script src="app.js?v=13" defer></script>
 <script src="studio.js?v=6" defer></script>
-<script src="ops.js?v=6" defer></script>
-<script src="ai.js?v=2" defer></script>
+<script src="ops.js?v=7" defer></script>
+<script src="ai.js?v=3" defer></script>
+<script src="extras.js?v=1" defer></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

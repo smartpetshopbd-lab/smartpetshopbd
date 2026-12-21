@@ -495,3 +495,20 @@ html.dense .btn{padding:8px 14px}html.dense input,html.dense select,html.dense t
 .seg{padding:9px 14px;border-radius:var(--rs,14px);border:1px solid var(--line);background:var(--card);font-weight:700;font-size:.86rem;text-align:left}
 .seg small{display:block;font-weight:500;color:var(--mut);font-size:.72rem}
 .seg.on{border-color:transparent;background:var(--g1);color:var(--on1)}.seg.on small{color:inherit;opacity:.75}
+
+/* command search (Ctrl/⌘+K) */
+.cmdk{position:fixed;inset:0;z-index:70;background:rgba(5,3,10,.55);backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-start;padding:10vh 14px 14px;animation:pageIn .25s}
+.ck-panel{width:min(620px,100%);border-radius:var(--r);box-shadow:0 40px 80px -30px rgba(0,0,0,.8);overflow:hidden;background:var(--bg2)}
+.ck-in{display:flex;align-items:center;gap:10px;padding:6px 16px;border-bottom:1px solid var(--line);font-size:1.2rem}
+.ck-in input{border:0;background:none;box-shadow:none!important;font-size:1.02rem;padding:14px 0}
+.ck-in kbd{font-size:.7rem;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--mut)}
+.ck-list{max-height:min(60vh,460px);overflow:auto;padding:6px}
+.ck-g{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:800;padding:10px 10px 4px}
+.ck-i{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:9px 10px;border-radius:12px}
+.ck-i b{display:block;font-size:.92rem}.ck-i small{color:var(--mut);font-size:.76rem}
+.ck-i .ck-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--card2);flex:none}
+.ck-i .ck-go{opacity:0;color:var(--mut)}.ck-i.on,.ck-i:hover{background:rgba(var(--prgb),.14)}.ck-i.on .ck-go{opacity:1}
+.ck-foot{padding:8px 16px;border-top:1px solid var(--line)}
+/* pull to refresh */
+.ptr{position:fixed;top:0;left:50%;z-index:60;width:42px;height:42px;border-radius:50%;background:var(--g1);color:var(--on1);display:grid;place-items:center;font-size:1.3rem;font-weight:800;opacity:0;transform:translate(-50%,-50px);transition:opacity .2s;pointer-events:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.ptr i{font-style:normal}.ptr.ready{box-shadow:0 0 0 6px rgba(var(--prgb),.25)}.ptr.spin{animation:spin .8s linear infinite;transform:translate(-50%,30px)!important;opacity:1!important}

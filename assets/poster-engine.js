@@ -744,7 +744,7 @@
     const fh0 = W * 0.075, chipsH = W * 0.026 * 2.3, ctaY = H - fh0 - W * 0.04 - W * 0.06, chipsY = sq ? ctaY + W * 0.06 - chipsH : ctaY - W * 0.03 - chipsH;
     // where the product stands: the podium / floor line is drawn exactly there
     const floorY = layout === 'hero' ? H * (tall ? 0.6 : 0.56) : layout === 'split' ? H * 0.8 : chipsY - W * 0.07;
-    const pcx = layout === 'split' ? W * 0.69 : W / 2;
+    const pcx = layout === 'split' ? W * 0.72 : W / 2;
     const podW = W * (layout === 'split' ? 0.5 : sq ? 0.46 : 0.56);
     const hasScene = j.bg ? await sceneBg(x, W, H, j.bg) : false;
     if (!hasScene) studioSet(x, W, H, pal, mood, pcx, floorY, podW);
@@ -767,8 +767,8 @@
     let y = top + Math.max(lh, W * 0.09) + W * 0.04;
     const shadow = hasScene ? (dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.6)') : null;
     if (layout === 'split') {
-      const colW = W * 0.47;
-      y += headline(x, j.head, M, y, { size: W * 0.085, maxW: colW, maxLines: 4, ink, accent, shadow, lh: 1.1 }).h + W * 0.025;
+      const colW = W * 0.39;
+      y += headline(x, j.head, M, y, { size: W * 0.08, maxW: colW, maxLines: 4, ink, accent, shadow, lh: 1.1 }).h + W * 0.025;
       x.save(); x.fillStyle = accent; x.fillRect(M, y, W * 0.08, Math.max(4, W * 0.005)); x.restore(); y += W * 0.035;
       y += text(x, j.title || j.p.name, M, y, { size: W * 0.036, weight: 800, font: EN, color: ink, maxW: colW, maxLines: 3, lh: 1.15 }).h + W * 0.012;
       if (j.p.size) { y += text(x, j.p.size, M, y, { size: W * 0.026, weight: 600, font: EN, color: soft, maxW: colW, maxLines: 1 }).h + W * 0.03; }
@@ -776,7 +776,7 @@
       const bottom = H - fh - W * 0.05;
       cta(x, j.tag, M, Math.min(Math.max(y, bottom - W * 0.16), bottom - W * 0.07), W * 0.03, pal, 'left', dark);
       if (hasScene) { /* product stands on the AI scene's floor */ }
-      const r = placeProduct(x, art, pcx, floorY, W * 0.46, floorY - top - lh - W * 0.05, pal, mood);
+      const r = placeProduct(x, art, pcx, floorY, W * 0.44, floorY - top - lh - W * 0.05, pal, mood);
       if (r) stamp(x, Math.min(W - M - W * 0.07, r.X + r.w - W * 0.01), Math.max(top + lh + W * 0.09, r.Y + W * 0.05), W * 0.075, dark ? pal.pop : pal.accent, dark ? pal.deep : '#ffffff', j.badge || 'অরিজিনাল');
     } else if (layout === 'hero') {
       // big product first, then a glass text panel

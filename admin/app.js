@@ -928,7 +928,7 @@ $('#gsearch').addEventListener('keydown', async e => {
   const p = ST.products.find(x => (pname(x) + ' ' + x.brand).toLowerCase().includes(q)); if (p) return editProduct(p.id);
   toast('কিছু পাওয়া যায়নি');
 });
-$('#orbBtn').onclick = () => sheet(`<h2 style="margin-bottom:4px">✨ সব সেকশন</h2><p class="muted small">যেকোনো জায়গায় যান</p>${tilesHTML()}`);
+$('#orbBtn').onclick = () => { sheet(`<h2 style="margin-bottom:4px">✨ সব সেকশন</h2><p class="muted small">যেকোনো জায়গায় যান</p><button class="btn wide" id="shSearch" style="margin-top:10px;justify-content:flex-start">⌕ অর্ডার, ফোন, প্রোডাক্ট বা থিম খুঁজুন…</button>${tilesHTML()}`); const b = $('#shSearch'); if (b) b.onclick = () => { $('#sheet').classList.add('hidden'); window.openCmd && openCmd(); }; };
 $('#mBrand').onclick = () => go('dashboard');
 $('#bellBtn').onclick = () => go(ST.orders.some(o => o.status === 'new') ? 'orders' : ST.chats.some(c => c.unread) ? 'chat' : 'notify');
 $('#fab').onclick = () => sheet(`<h2>＋ দ্রুত কাজ</h2><div class="tiles" style="margin-top:14px">
