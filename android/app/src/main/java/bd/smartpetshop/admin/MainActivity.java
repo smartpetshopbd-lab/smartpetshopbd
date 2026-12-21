@@ -18,6 +18,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
@@ -45,7 +47,7 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
-    static final String VERSION = "1.4";
+    static final String VERSION = "1.5";
     static final String CHANNEL = "spsb_alerts";
     int notifId = 1;
 
@@ -289,6 +291,36 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return VERSION; }
+
+        // short tap feedback for buttons (theme studio can switch it off)
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                int d = Math.max(1, Math.min(ms, 400));
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+                else v.vibrate(d);
+            } catch (Exception e) { /* no vibration on this phone */ }
+        }
+
+        // status bar + navigation bar follow the chosen app theme
+        @JavascriptInterface
+        public void setBar(String color, boolean dark) {
+            runOnUiThread(() -> {
+                try {
+                    int c = Color.parseColor(color);
+                    getWindow().setStatusBarColor(c);
+                    getWindow().setNavigationBarColor(c);
+                    web.setBackgroundColor(c);
+                    View d = getWindow().getDecorView();
+                    int f = d.getSystemUiVisibility();
+                    if (Build.VERSION.SDK_INT >= 23) f = dark ? (f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) : (f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                    if (Build.VERSION.SDK_INT >= 26) f = dark ? (f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : (f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                    d.setSystemUiVisibility(f);
+                } catch (Exception e) { /* bad colour: keep the current bars */ }
+            });
+        }
 
         @JavascriptInterface
         public boolean online() {

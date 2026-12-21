@@ -10,10 +10,12 @@ export const STYLE_KEYS = ['pro', 'promo', 'clean', 'blush', 'fresh', 'luxe', 'b
 // styles of the earlier poster engine, kept so saved robot settings still work
 export const OLD_STYLE = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel: 'blush', split: 'magazine', aurora: 'neon' };
 const fixStyles = a => [...new Set((a || []).map(s => OLD_STYLE[s] || s).filter(s => STYLE_KEYS.includes(s)))];
-export const CFG_DEF = { on: true, perDay: 4, times: ['10:00', '13:30', '17:00', '20:30'], site: true, fb: true, aiText: true, aiBg: true,
+export const CFG_DEF = { on: true, perDay: 4, times: ['10:00', '13:30', '17:00', '20:30'], site: true, fb: true, aiText: true, aiBg: true, designer: true,
   styles: STYLE_KEYS.slice(), size: 'portrait', exclude: [], pin: [] };
 const TEXT_MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fp8-fast'];
 const IMG_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const IMG_PRO = '@cf/black-forest-labs/flux-2-klein-4b'; // FLUX.2 [klein]: far more realistic light and materials, still cheap (about 150 neurons a picture)
+const JUDGE_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
 export const AI_DAILY = 10000;
 
 const J = async (env, k, d) => { try { return JSON.parse(await env.DATA.get(k) || 'null') ?? d; } catch (e) { return d; } };
@@ -278,13 +280,113 @@ export async function buildJob(env, request, cfg, st, { pid, style } = {}) {
   trackStock(st, all);
   const p = pid ? all.find(x => x.id === pid) : queue(cfg, st, all)[0];
   if (!p) return null;
-  const st2 = style || nextStyle(cfg, st, !!env.AI, p);
+  const st2 = style || (cfg.designer !== false ? 'designer' : nextStyle(cfg, st, !!env.AI, p));
   const copy = cfg.aiText ? await aiCopy(env, p, S || {}, pub) : templateCopy(p, S || {}, pub);
   let bg = '';
   if (st2 === 'scene') { try { const b = await aiBackground(env, p); if (b) bg = '/' + await saveImage(env, b, 'aibg'); } catch (e) {} }
   const img = /^https:\/\//.test(p.image) && !p.image.startsWith(origin) ? '/api/img?u=' + encodeURIComponent(p.image) : '/' + String(p.image).replace(/^\//, '');
   const cut = (await getCuts(env))[p.id];
-  return { jobId: 'j' + Date.now().toString(36), style: bg || st2 !== 'scene' ? st2 : 'neon', size: cfg.size, bg, ...copy,
+  return { jobId: 'j' + Date.now().toString(36), style: bg || st2 !== 'scene' ? st2 : 'neon', size: cfg.size, bg, design: st2 === 'designer' && !!env.AI, ...copy,
     p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' },
     shop: { phone: (S && S.phone) || '', site: new URL(pub).host } };
+}
+
+
+/* ---------- AI designer: art direction + photographic scene + picking the best draft ---------- */
+// The product itself is never generated: the AI only makes the empty set, the real cut-out is placed on it by the poster engine.
+const SEASON = m => [11, 0, 1].includes(m) ? 'winter (soft warm light, cosy knit textures)' : [2, 3, 4].includes(m) ? 'spring (fresh flowers, bright daylight)' : [5, 6, 7, 8].includes(m) ? 'monsoon (fresh green leaves, soft rain light)' : 'autumn (golden hour, warm tones)';
+const AD_SCENES = {
+  food: ['a premium kitchen counter of pale oak with a ceramic bowl of fresh ingredients blurred far at the side', 'a soft seamless paper studio set with a round stone pedestal and gentle shadows of leaves', 'a cosy living room corner with a wool throw, blurred, warm lamp light'],
+  treats: ['a playful pastel studio with a round podium and soft confetti bokeh far in the background', 'a sunny window sill with soft curtains, blurred, warm light'],
+  litter: ['a bright clean minimal bathroom corner, white tiles softly blurred, airy fresh light', 'a calm seamless studio with a white marble plinth and a eucalyptus branch at the far edge'],
+  toys: ['a joyful colourful studio with geometric podiums and soft bokeh balls far away', 'a cosy carpet floor of a modern living room, blurred toys at the far edges'],
+  health: ['a clean calm studio with a white round plinth, soft mint and white tones, gentle morning light', 'a serene bathroom shelf with soft green plants, blurred'],
+  groom: ['a luxury spa set with a pink marble plinth, rolled towels blurred far at the edge', 'a soft vanity table with a mirror glow, blurred, elegant'],
+  _: ['an elegant premium studio set with a round marble pedestal and soft gradient light', 'a warm modern home interior, blurred, with a clean tabletop in front'],
+};
+const hexOk = v => /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : '';
+export async function artDirection(env, p, colors, opts = {}) {
+  const cat = p.cat || '', pool = AD_SCENES[cat] || AD_SCENES._, n = Math.max(1, Math.min(2, opts.n || 1));
+  const base = { layout: ['stage', 'split', 'hero'][Math.floor(Math.random() * 3)], mood: Math.random() < 0.35 ? 'deep' : 'light', accent: hexOk(colors && colors[0]), kicker: '',
+    scenes: pool.slice().sort(() => Math.random() - 0.5).slice(0, n), ai: false };
+  if (opts.size === 'story' && base.layout === 'split') base.layout = 'hero';
+  if (opts.size === 'post' && base.layout === 'hero') base.layout = 'stage';
+  if (!env.AI) return base;
+  const use = await getUse(env); if (use.n > AI_DAILY * 0.9) return base;
+  const tr = await J(env, 'ai:train', {});
+  const sys = `You are the art director of a premium pet brand's social media, with 15 years of experience designing high-end product posters (think Apple, Royal Canin and top Dhaka e-commerce campaigns). You plan a poster where the REAL product photo will be placed on an empty set. You never describe the product itself in the scene. Reply with JSON only.`;
+  const user = `Product: ${pname(p)}\nBrand: ${p.brand || '-'}\nCategory: ${cat}\nPackaging colours (dominant first): ${(colors || []).join(', ') || 'unknown'}\nSeason in Bangladesh now: ${SEASON(new Date().getUTCMonth())}\n${tr.brand ? 'Owner style notes: ' + String(tr.brand).slice(0, 300) + '\n' : ''}${opts.note ? 'Owner note: ' + String(opts.note).slice(0, 200) + '\n' : ''}
+Plan ${n} different background scene${n > 1 ? 's' : ''} and the look. Rules for every scene: an empty set only (no products, packaging, bowls of pet food in the centre, animals, people, text or logos); a clean surface or pedestal across the lower part where the product will stand; background softly out of focus; colours that make the packaging colours pop (complementary or tonal harmony, never the exact same colour as the packaging so it does not disappear).
+Return JSON: {"layout": "stage" | "split" | "hero", "mood": "light" | "deep" | "vivid", "accent": "#hex brand accent for headline and buttons, taken from or harmonising with the packaging", "kicker": "2-4 word English kicker in capitals such as PREMIUM CAT NUTRITION", "scenes": [${n} short English scene descriptions, 15-30 words each]}`;
+  for (const m of TEXT_MODELS.slice(0, 2)) {
+    try {
+      const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 400, temperature: 0.9 });
+      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 500) * 31371 + (u.completion_tokens || 250) * 50560) / 1e6, 'text');
+      const out = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+      const scenes = (Array.isArray(js.scenes) ? js.scenes : []).map(x => String(x).replace(/[^\w ,.'&-]/g, ' ').trim().slice(0, 260)).filter(x => x.length > 12).slice(0, n);
+      if (!scenes.length) continue;
+      while (scenes.length < n) scenes.push(pool[scenes.length % pool.length]);
+      const layout = ['stage', 'split', 'hero'].includes(js.layout) ? js.layout : base.layout;
+      return { layout: opts.size === 'story' && layout === 'split' ? 'hero' : opts.size === 'post' && layout === 'hero' ? 'stage' : layout,
+        mood: ['light', 'deep', 'vivid'].includes(js.mood) ? js.mood : base.mood, accent: hexOk(js.accent) || base.accent,
+        kicker: String(js.kicker || '').replace(/[^\w &+.'-]/g, '').trim().slice(0, 34).toUpperCase(), scenes, ai: true, model: m };
+    } catch (e) { /* next model */ }
+  }
+  return base;
+}
+const DIMS = { post: [1024, 1024], portrait: [1024, 1280], story: [896, 1600] };
+export async function sceneImage(env, scene, ad, size) {
+  if (!env.AI) return null;
+  const use = await getUse(env); if (use.n > AI_DAILY * 0.95) return null;
+  const [w, h] = DIMS[size] || DIMS.portrait;
+  const where = ad.layout === 'split' ? 'The left half of the frame is calm and empty (space for text); the empty surface continues to the right side where the product will stand.'
+    : ad.layout === 'hero' ? 'The empty surface is in the middle of the frame; the lower third is calm and softly blurred.'
+    : 'The empty surface or round pedestal sits in the lower centre; the top quarter is calm, clean and softly blurred (space for a headline).';
+  const prompt = `Professional advertising photograph, an empty set for a premium pet product poster: ${scene}. ${where} Camera at surface level, 50mm lens, shallow depth of field, soft diffused key light with gentle shadows, ${ad.mood === 'deep' ? 'dark moody luxurious tones with a soft rim light' : ad.mood === 'vivid' ? 'bold saturated colourful tones' : 'bright airy high-key tones'}${ad.accent ? `, colour palette harmonising with ${ad.accent}` : ''}, magazine quality, photorealistic, 8k. Absolutely no text, no letters, no logos, no products, no packaging, no bags, no bottles, no animals, no people.`;
+  try { // FLUX.2 klein takes a multipart form
+    const form = new FormData(); form.append('prompt', prompt); form.append('width', String(w)); form.append('height', String(h));
+    const req = new Request('http://form', { method: 'POST', body: form });
+    const r = await env.AI.run(IMG_PRO, { multipart: { body: req.body, contentType: req.headers.get('content-type') } });
+    const img = r && (r.image || (r.result && r.result.image));
+    if (img) { await addUse(env, Math.ceil(w / 512) * Math.ceil(h / 512) * 26.05, 'img'); return img; }
+  } catch (e) { /* fall back to FLUX.1 schnell */ }
+  try {
+    const r = await env.AI.run(IMG_MODEL, { prompt: prompt.slice(0, 2000), steps: 8 });
+    await addUse(env, 4 * 4.8 + 8 * 9.6, 'img');
+    return r && r.image ? r.image : null;
+  } catch (e) { return null; }
+}
+// art direction + n scenes, saved as pictures; returns [{ ad, bg }]
+export async function designVariants(env, p, colors, opts = {}) {
+  const ad = await artDirection(env, p, colors, opts), out = [];
+  const imgs = await Promise.all(ad.scenes.map(sc => sceneImage(env, sc, ad, opts.size).catch(() => null)));
+  for (let i = 0; i < ad.scenes.length; i++) {
+    const v = { layout: ad.layout, mood: ad.mood, accent: ad.accent, kicker: ad.kicker, scene: ad.scenes[i], ai: ad.ai };
+    if (i === 1) v.layout = ad.layout === 'stage' ? (opts.size === 'story' ? 'hero' : 'split') : 'stage'; // second draft tries another composition
+    let bg = '';
+    if (imgs[i]) bg = opts.dataUrl ? 'data:image/jpeg;base64,' + imgs[i] : '/' + await saveImage(env, imgs[i], 'aibg');
+    out.push({ ad: v, bg });
+  }
+  return out;
+}
+// a vision model looks at the finished drafts like a creative director and picks the best one
+export async function judgeDrafts(env, previews) {
+  const imgs = (previews || []).filter(x => /^data:image\/(jpeg|png|webp);base64,/.test(x) && x.length < 400000).slice(0, 3);
+  if (!env.AI || imgs.length < 2) return { best: 0, why: 'only one draft' };
+  const use = await getUse(env); if (use.n > AI_DAILY * 0.9) return { best: 0, why: 'saving credits' };
+  const content = [{ type: 'text', text: `You are a strict creative director. Here are ${imgs.length} drafts of the same product poster for a premium pet shop. Score each from 1-10 for: professional premium look, the product clearly visible and realistically placed, readable Bangla headline, clean balanced layout, attractive colours. Reply with JSON only: {"scores":[...], "best": index starting at 0, "why": "one short sentence"}` }]
+    .concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } })));
+  for (const m of JUDGE_MODELS) {
+    try {
+      const r = await env.AI.run(m, { messages: [{ role: 'user', content }], max_tokens: 160, temperature: 0.2 });
+      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 3000) * 24545 + (u.completion_tokens || 80) * 77273) / 1e6, 'text');
+      const out = typeof r.response === 'string' ? r.response : JSON.stringify(r.response || '');
+      const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+      let best = Number.isInteger(js.best) ? js.best : -1;
+      if (Array.isArray(js.scores) && js.scores.length === imgs.length && best < 0) best = js.scores.indexOf(Math.max(...js.scores.map(Number)));
+      if (best >= 0 && best < imgs.length) return { best, scores: js.scores || [], why: String(js.why || '').slice(0, 200), model: m };
+    } catch (e) { /* next model */ }
+  }
+  return { best: 0, why: 'judge unavailable' };
 }

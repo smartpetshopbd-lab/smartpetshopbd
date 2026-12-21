@@ -47,18 +47,18 @@
     ${r.k === 'custom' ? `<div class="row" style="margin:-4px 0 12px"><input type="date" id="srF" value="${from}" style="width:auto"><span>থেকে</span><input type="date" id="srT" value="${to}" style="width:auto"><button class="btn sm primary" id="srGo">দেখুন</button></div>` : ''}
     <p class="muted small" style="margin:-4px 0 12px">${from === to ? from : from + ' থেকে ' + to} · অর্ডারের তারিখ ধরে হিসাব · বিক্রি মানে যেগুলো ডেলিভারি সম্পন্ন</p>
     <div class="grid g4">
-      ${stat('💰', sales, 'মোট বিক্রি (ডেলিভারি সম্পন্ন)', '#f7c64b', '৳')}
-      ${stat('📦', del.length, 'ডেলিভারি হওয়া অর্ডার', '#2ee6c1')}
-      ${stat('🚚', sum(pend), `পথে/কনফার্ম (${pend.length}টা) · আসবে`, '#8b5cff', '৳')}
+      ${stat('💰', sales, 'মোট বিক্রি (ডেলিভারি সম্পন্ন)', 'var(--gold)', '৳')}
+      ${stat('📦', del.length, 'ডেলিভারি হওয়া অর্ডার', 'var(--teal)')}
+      ${stat('🚚', sum(pend), `পথে/কনফার্ম (${pend.length}টা) · আসবে`, 'var(--vio)', '৳')}
       ${stat('🆕', nw.length, 'নতুন, কল করা বাকি', '#4aa8ff')}
-      ${stat('🧮', del.length ? Math.round(sales / del.length) : 0, 'গড় অর্ডার', '#ff3d8b', '৳')}
-      ${stat('🛍️', pieces, 'বিক্রি হওয়া পিস', '#f7c64b')}
+      ${stat('🧮', del.length ? Math.round(sales / del.length) : 0, 'গড় অর্ডার', 'var(--pink)', '৳')}
+      ${stat('🛍️', pieces, 'বিক্রি হওয়া পিস', 'var(--gold)')}
       ${stat('📲', bk, 'bKash-এ আগে পাওয়া', '#e2136e', '৳')}
       ${stat('❌', rej.length, 'বাতিল/ফেরত', '#ff5a6e')}
     </div>
     <div class="grid g2">
       <div class="card"><h3>📊 ${monthly ? 'মাসভিত্তিক' : 'দিনভিত্তিক'} বিক্রি <span class="r">৳ (ডেলিভারি সম্পন্ন)</span></h3><div class="bars">${bars}</div></div>
-      <div class="card"><h3>🍩 অর্ডারের অবস্থা</h3>${donut([{ l: '🆕 নতুন', v: nw.length, c: '#4aa8ff' }, { l: '✅ কনফার্ম/পথে', v: pend.length, c: '#8b5cff' }, { l: '📦 ডেলিভারি', v: del.length, c: '#2ee6c1' }, { l: '❌ বাতিল', v: rej.length, c: '#ff5a6e' }], conv + '%', 'ডেলিভারি সফল')}</div>
+      <div class="card"><h3>🍩 অর্ডারের অবস্থা</h3>${donut([{ l: '🆕 নতুন', v: nw.length, c: '#4aa8ff' }, { l: '✅ কনফার্ম/পথে', v: pend.length, c: 'var(--vio)' }, { l: '📦 ডেলিভারি', v: del.length, c: 'var(--teal)' }, { l: '❌ বাতিল', v: rej.length, c: '#ff5a6e' }], conv + '%', 'ডেলিভারি সফল')}</div>
     </div>
     <div class="grid g3">
       <div class="card"><h3>🏆 সেরা প্রোডাক্ট</h3><div class="list">${top.map((t, i) => `<div class="li"><b style="width:22px">${i + 1}</b><div class="grow"><b>${esc(t.n)}</b><small>${t.q} পিস</small></div><b class="price">${money(t.v)}</b></div>`).join('') || empty('📦', 'এই সময়ে বিক্রি নেই')}</div></div>
@@ -103,6 +103,15 @@
       api('ai', { body: { action: 'cut', pid: job.p.id, png: c._freshCut } }).then(j => { job.p.cut = '/' + j.cut.img; (AS.cuts = AS.cuts || {})[job.p.id] = j.cut; }).catch(() => { job.p.cut = ''; });
     }
     return c.toDataURL('image/jpeg', 0.92);
+  }
+  // AI designer: the packaging colour goes to the AI art director, which plans the look and paints a matching photo set
+  async function designJob(job, note) {
+    try {
+      const art = await PE().productArt(job.p, { ai: job.aiCut }); const colors = art ? [PE().paletteOf(art, job.p.cat).accent] : [];
+      const d = await api('ai', { body: { action: 'design', pid: job.p.id, colors, size: job.size, note } });
+      job.ad = d.ad || {}; job.bg = d.bg || ''; job.style = 'designer';
+    } catch (e) { job.style = 'designer'; job.ad = job.ad || {}; } // no AI today: the designer still draws its own studio set
+    return job;
   }
   // Shown wherever a Facebook post is asked for but the page is not connected yet.
   function fbNeed() {
@@ -163,8 +172,8 @@
     </div>
     <div class="grid g3">
       ${stat('🖼️', R.posts.length, 'মোট পোস্টার', '#14b8a6')}
-      ${stat('📦', q.filter(x => x.s >= 0).length, 'স্টকে থাকা প্রোডাক্ট (অটো লিংক)', '#8b5cff')}
-      ${stat('✨', freshN, 'নতুন স্টকে এসেছে', '#ff3d8b')}
+      ${stat('📦', q.filter(x => x.s >= 0).length, 'স্টকে থাকা প্রোডাক্ট (অটো লিংক)', 'var(--vio)')}
+      ${stat('✨', freshN, 'নতুন স্টকে এসেছে', 'var(--pink)')}
     </div>
     <div class="grid g2">
       <div class="card"><h3>⚙️ রোবটের সেটিং</h3>
@@ -174,6 +183,7 @@
         <div class="setrow"><div class="grow"><b>🌐 ওয়েবসাইটে পোস্ট</b><small>হোমপেজের "আজকের স্পেশাল" অংশে দেখাবে</small></div>${sw('rbSite', c.site)}</div>
         <div class="setrow"><div class="grow"><b>📘 ফেসবুক পেজে পোস্ট</b><small>${R.fb.connected ? 'পেজ: ' + esc(R.fb.name) : 'নিচে পেজ সংযুক্ত করলে চালু হবে'}</small></div>${sw('rbFb', c.fb)}</div>
         <div class="setrow"><div class="grow"><b>🧠 AI দিয়ে লেখা</b><small>হেডলাইন আর ক্যাপশন AI লিখবে${R.ai.on ? '' : ' (AI চালু হলে)'}; না হলে তৈরি করা টেমপ্লেট</small></div>${sw('rbAiT', c.aiText)}</div>
+        <div class="setrow"><div class="grow"><b>✨ AI ডিজাইনার (প্রিমিয়াম)</b><small>অভিজ্ঞ গ্রাফিক ডিজাইনারের মতো: AI আর্ট ডিরেক্টর প্রোডাক্টের রঙ দেখে দৃশ্য আর রঙ ঠিক করে, নতুন FLUX.2 মডেল ছবির মতো আসল দৃশ্য আঁকে, আসল প্রোডাক্ট বসে, তারপর ২টা ড্রাফট থেকে AI সেরাটা বেছে পোস্ট করে। বন্ধ করলে নিচের স্টাইলগুলো ঘুরে ঘুরে ব্যবহার হবে।</small></div>${sw('rbDes', c.designer !== false)}</div>
         <div class="setrow"><div class="grow"><b>🌄 AI দৃশ্য ব্যাকগ্রাউন্ড</b><small>মাঝে মাঝে AI-এর বানানো দৃশ্যের উপর আসল প্রোডাক্ট</small></div>${sw('rbAiB', c.aiBg)}</div>
         <label>কোন কোন ডিজাইন স্টাইল ঘুরিয়ে ব্যবহার হবে</label><div class="chips" id="rbStyles">${Object.entries(SN).filter(([k]) => k !== 'scene').map(([k, v]) => `<button class="chip ${c.styles.includes(k) ? 'on' : ''}" data-st="${k}">${v.name}</button>`).join('')}</div>
         <div class="row" style="margin-top:14px"><button class="btn primary" id="rbSave">💾 সেটিং সেভ</button><button class="btn teal" id="rbNow">⚡ এখনই একটা পোস্ট বানাও</button></div>
@@ -212,7 +222,7 @@
       busy(e.target, true);
       const n = +$('#rbN').value, times = $$('[data-ti]', v).slice(0, n).map(i => i.value).filter(Boolean);
       try {
-        await save({ perDay: n, times, size: $('#rbSize').value, site: $('#rbSite').checked, fb: $('#rbFb').checked, aiText: $('#rbAiT').checked, aiBg: $('#rbAiB').checked,
+        await save({ perDay: n, times, size: $('#rbSize').value, site: $('#rbSite').checked, fb: $('#rbFb').checked, aiText: $('#rbAiT').checked, aiBg: $('#rbAiB').checked, designer: $('#rbDes').checked,
           styles: $$('#rbStyles .chip.on', v).map(b => b.dataset.st) }, 'রোবটের সেটিং আপডেট');
         toast('✅ সেভ হয়েছে'); go('robot');
       } catch (er) { toast('❌ ' + er.message); busy(e.target, false); }
@@ -221,6 +231,7 @@
       busy(btn, true);
       try {
         const { job } = await api('robot', { body: { action: 'plan', pid } });
+        if (job.style === 'designer') await designJob(job);
         const url = await renderJob(job);
         busy(btn, false); publishModal(url, job, () => go('robot'));
       } catch (er) { toast('❌ ' + er.message, 4000); busy(btn, false); }
@@ -286,7 +297,7 @@
           ${p ? `<div class="li" style="margin-top:6px;border-top:1px solid var(--line)"><img class="thumb" src="${esc(imgUrl(p.image))}" alt=""><div class="grow"><b>${esc(pname(p))}</b><small>${esc(p.size || '')} · ${money(p.price)}${+p.old > +p.price ? ' · <s>' + money(p.old) + '</s>' : ''}</small></div><span class="tag t-delivered">বাছাই</span></div>` : ''}
         </div>
         <div class="card"><h3>2️⃣ ডিজাইন স্টাইল</h3>
-          <div class="stylepick" id="asSt"><button data-as="auto" class="${AS.style === 'auto' ? 'on' : ''}"><b>✨ AI বেছে নিক</b><small class="muted">প্রতিটা ভিন্ন স্টাইলে</small></button>${Object.entries(ST_).map(([k, v]) => `<button data-as="${k}" class="${AS.style === k ? 'on' : ''}"><b>${v.name}</b><small class="muted">${v.desc}</small></button>`).join('')}</div>
+          <div class="stylepick" id="asSt"><button data-as="auto" class="${AS.style === 'auto' ? 'on' : ''}"><b>✨ AI বেছে নিক</b><small class="muted">AI ডিজাইনার + ভিন্ন স্টাইল</small></button>${Object.entries(ST_).map(([k, v]) => `<button data-as="${k}" class="${AS.style === k ? 'on' : ''}"><b>${v.name}</b><small class="muted">${v.desc}</small></button>`).join('')}</div>
           <div class="fields"><div><label>সাইজ</label><select id="asSize">${Object.entries(PE().SIZES).map(([k, v]) => `<option value="${k}" ${AS.size === k ? 'selected' : ''}>${v[2]}</option>`).join('')}</select></div>
           <div><label>কয়টা ডিজাইন</label><select id="asN">${[1, 2, 3, 4].map(n => `<option ${n === AS.n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
         </div>
@@ -315,9 +326,13 @@
       let copy = null;
       if (AS.aiText) { try { copy = await api('ai', { body: { action: 'copy', pid: p.id, note: AS.note } }); } catch (e) {} }
       let bg = '';
+      if (style === 'designer') {
+        const j0 = { size: AS.size, p: { id: p.id, cat: p.cat || '', image: imgUrl(p.image).replace(/^\.\.\//, '/'), cut: (AS.cuts || {})[p.id] && AS.cuts[p.id].src === p.image ? '/' + AS.cuts[p.id].img : '' } };
+        if (AS.ai.on) { await designJob(j0, AS.note); AS.ad = AS.ad || []; AS.ad[i] = j0.ad; bg = j0.bg; }
+      }
       if (style === 'scene') { try { const b = await api('ai', { body: { action: 'bg', pid: p.id, prompt: AS.scene } }); bg = b.image; } catch (e) { style = 'neon'; } }
       const img = imgUrl(p.image).replace(/^\.\.\//, '/'), cut = (AS.cuts || {})[p.id];
-      const job = { style, size: AS.size, bg, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', feats: copy && copy.feats || [], caption: copy ? copy.caption : `🐾 ${pname(p)}\n✅ ১০০% অরিজিনাল · 🚚 সারা দেশে হোম ডেলিভারি\n💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
+      const job = { style, size: AS.size, bg, ad: style === 'designer' && AS.ad ? AS.ad[i] || {} : undefined, head: copy ? copy.head : pname(p), sub: copy ? copy.sub : (p.brand ? p.brand + ' · ' : '') + '১০০% অরিজিনাল · সারা দেশে ডেলিভারি', tag: copy ? copy.tag : '', feats: copy && copy.feats || [], caption: copy ? copy.caption : `🐾 ${pname(p)}\n✅ ১০০% অরিজিনাল · 🚚 সারা দেশে হোম ডেলিভারি\n💬 দাম ও অফার জানতে ইনবক্স করুন বা ওয়েবসাইটে দেখুন\n🛒 ${SITE}#p=${encodeURIComponent(p.id)}\n📞 ${S.phone || ''}`, ai: copy && copy.ai,
         p: { id: p.id, name: pname(p), brand: p.brand || '', size: p.size || '', cat: p.cat || '', sub: p.sub || '', price: +p.price, old: +p.old || 0, image: img, cut: cut && cut.src === p.image ? '/' + cut.img : '' }, shop: { phone: S.phone || '', site: 'smartpetshopbd.pages.dev' } };
       AS.out[i] = { job, url: await renderJob(job) };
     } catch (e) { AS.out[i] = { err: e.message }; }
@@ -352,7 +367,7 @@
       keep(); if (!AS.pid) return toast('আগে একটা প্রোডাক্ট বেছে নিন');
       const keys = Object.keys(PE().STYLES).filter(k => k !== 'scene');
       let styles;
-      if (AS.style === 'auto') { styles = keys.sort(() => Math.random() - 0.5).slice(0, AS.n); if (AS.aiBg && AS.ai.on) styles[0] = 'scene'; }
+      if (AS.style === 'auto') { styles = keys.filter(k => k !== 'designer').sort(() => Math.random() - 0.5).slice(0, AS.n); styles[0] = 'designer'; if (AS.n > 2) styles[1] = 'designer'; if (AS.aiBg && AS.ai.on && AS.n > 3) styles[AS.n - 1] = 'scene'; }
       else styles = Array(AS.n).fill(AS.style === 'scene' && !AS.ai.on ? 'neon' : AS.style);
       if (AS.style !== 'auto' && AS.style !== 'scene' && AS.aiBg && AS.ai.on && AS.n > 1) styles[AS.n - 1] = 'scene';
       AS.out = styles.map(() => ({})); drawOut(v); busy(e.target, true);
@@ -365,7 +380,7 @@
   VIEWS.aicredit = async () => {
     let a = { on: false, used: 0, text: 0, img: 0, limit: 10000 }; try { a = await api('ai'); } catch (e) {}
     const left = Math.max(0, a.limit - a.used), pct = Math.min(100, a.used / a.limit * 100);
-    return `<div class="grid g4">${stat('⚡', Math.round(a.used), 'আজ খরচ হয়েছে', '#d946ef')}${stat('💳', Math.round(left), 'আজ বাকি (ফ্রি)', '#2ee6c1')}${stat('📝', a.text, 'AI লেখা', '#8b5cff')}${stat('🎨', a.img, 'AI ছবি', '#f7c64b')}</div>
+    return `<div class="grid g4">${stat('⚡', Math.round(a.used), 'আজ খরচ হয়েছে', '#d946ef')}${stat('💳', Math.round(left), 'আজ বাকি (ফ্রি)', 'var(--teal)')}${stat('📝', a.text, 'AI লেখা', 'var(--vio)')}${stat('🎨', a.img, 'AI ছবি', 'var(--gold)')}</div>
     <div class="card"><h3>🧠 আজকের ফ্রি AI ক্রেডিট <span class="r">${a.on ? '<span class="tag t-delivered">AI চালু</span>' : '<span class="tag t-rejected">AI জোড়া হয়নি</span>'}</span></h3>
       <div class="meter"><i style="width:${pct}%"></i></div>
       <div class="between" style="margin-top:8px"><small class="muted">${Math.round(a.used).toLocaleString('en-IN')} / ${a.limit.toLocaleString('en-IN')} ক্রেডিট (Cloudflare "Neurons")</small><small class="muted">প্রতিদিন সকাল ৬টায় আবার ১০,০০০ ফ্রি</small></div>
@@ -394,7 +409,7 @@
     const V = await checkUpdate(true) || {}, av = appVer(), app = V.app || {};
     const outdated = av && app.name && newer(app.name, av);
     const box = (ic, big, lbl, c) => `<div class="stat" style="--c:${c}"><div class="ico">${ic}</div><div class="num">${esc(big)}</div><div class="lbl">${lbl}</div></div>`;
-    return `<div class="grid g3">${box('📲', av || 'ব্রাউজার', av ? 'এই ফোনের অ্যাপ ভার্সন' : 'আপনি ব্রাউজারে প্যানেল খুলেছেন', '#38bdf8')}${box('🆕', app.name || '-', 'সর্বশেষ অ্যাপ ভার্সন', '#22c55e')}${box('🌐', WEB_BUILD, 'প্যানেল ভার্সন', '#8b5cff')}</div>
+    return `<div class="grid g3">${box('📲', av || 'ব্রাউজার', av ? 'এই ফোনের অ্যাপ ভার্সন' : 'আপনি ব্রাউজারে প্যানেল খুলেছেন', '#38bdf8')}${box('🆕', app.name || '-', 'সর্বশেষ অ্যাপ ভার্সন', '#22c55e')}${box('🌐', WEB_BUILD, 'প্যানেল ভার্সন', 'var(--vio)')}</div>
     <div class="card"><h3>${outdated ? '⚠️ আপনার অ্যাপ পুরনো, আপডেট করুন' : av ? '✅ অ্যাপ আপ-টু-ডেট' : '📲 অ্যান্ড্রয়েড অ্যাপ'}</h3>
       <p class="muted small">Smart Pet Shop Admin অ্যাপ ${esc(app.name || '')}${app.date ? ' · ' + esc(app.date) : ''}। নতুন ভার্সন এলে টিমের সবাই প্যানেলের উপরে নোটিশ আর ফোনে নোটিফিকেশন পাবে।</p>
       <div class="row" style="margin-top:12px"><a class="btn primary" href="${esc(app.url || '#')}">⬇️ APK ডাউনলোড (${esc(app.name || '')})</a><button class="btn" id="auCopy">🔗 লিংক কপি (টিমকে পাঠান)</button></div>

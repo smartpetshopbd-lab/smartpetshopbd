@@ -2,14 +2,19 @@
 <html lang="bn"><head><meta charset="UTF-8"><meta name="robots" content="noindex, nofollow"><title>Poster renderer</title></head>
 <body style="margin:0;background:#111">
 <!-- Used by the robot (GitHub Actions + headless Chrome) to draw posters with the same engine as the admin AI studio. -->
-<script src="/assets/poster-engine.js?v=4"></script>
+<script src="/assets/poster-engine.js?v=5"></script>
 <script>
+let last = null;
 window.renderJob = async job => {
   const c = document.createElement('canvas');
   await PosterEngine.render(c, job);
-  document.body.appendChild(c); c.style.width = '50vw';
+  document.body.appendChild(c); c.style.width = '50vw'; last = c;
   window.lastCut = c._freshCut || null; // a new AI cut-out, sent back so the shop keeps it
   return c.toDataURL('image/jpeg', 0.92);
 };
+// small copy of the last poster for the AI creative director (keeps the request light)
+window.preview = (w = 448) => { if (!last) return ''; const s = document.createElement('canvas'); s.width = w; s.height = Math.round(last.height * w / last.width); s.getContext('2d').drawImage(last, 0, 0, s.width, s.height); return s.toDataURL('image/jpeg', 0.72); };
+// the packaging's own brand colour, so the AI art director can build the palette around it
+window.colorsOf = async job => { const art = await PosterEngine.productArt(job.p, { ai: job.aiCut }); if (!art) return []; window.lastCut = art.fresh || window.lastCut || null; return [PosterEngine.paletteOf(art, job.p.cat).accent]; };
 </script>
 </body></html>

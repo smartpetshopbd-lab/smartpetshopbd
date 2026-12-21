@@ -1,4 +1,4 @@
-/* Smart Pet Shop BD — premium poster engine v3.
+/* Smart Pet Shop BD — premium poster engine v5 (v3 styles + the AI designer).
    One renderer shared by the admin AI studio (in the browser) and the daily robot (headless Chrome in GitHub Actions).
    PosterEngine.render(canvas, job) where job = {
      p: { id, name, brand, size, cat, sub, image, cut }, style, size: 'post'|'portrait'|'story',
@@ -19,6 +19,7 @@
     neon: { name: 'নিয়ন গ্লাস', desc: 'রঙিন আলো আর কাঁচের কার্ড, আধুনিক লুক' },
     pro: { name: 'ই-কমার্স প্রো', desc: 'বড় অনলাইন শপের মতো: সাদা ব্যাকগ্রাউন্ড, রঙিন বৃত্তে বড় প্রোডাক্ট, ফিচার কার্ড' },
     promo: { name: 'অফার ব্যানার', desc: 'উপরে রঙিন ব্যানার, মাঝে প্রোডাক্ট, নিচে সুবিধা আর অর্ডার বাটন' },
+    designer: { name: '✨ AI ডিজাইনার', desc: 'অভিজ্ঞ ডিজাইনারের মতো: প্রোডাক্টের রঙে মিলিয়ে প্রিমিয়াম দৃশ্য, আলো-ছায়া, কাঁচের লেবেল' },
     scene: { name: 'AI দৃশ্য', desc: 'AI-এর আঁকা সুন্দর দৃশ্যে আসল প্রোডাক্ট' },
   };
   const ALIAS = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel: 'blush', split: 'magazine', aurora: 'neon' };
@@ -571,6 +572,237 @@
     },
   };
 
+  /* ================= AI designer (engine v5) =================
+     Works like a senior graphic designer: reads the product's own colours, builds a matching palette,
+     puts the REAL product cut-out (never redrawn) on a photographic AI scene or a studio set drawn here,
+     checks that text stays readable on the background, and finishes with light, shadow, grain and vignette.
+     job.ad (art direction from the AI): { layout: 'stage'|'split'|'hero', mood: 'light'|'deep'|'vivid',
+       accent, deep, light (hex colours), kicker (short English line), badge (short Bangla) } */
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const toHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mixC = (a, b, k) => { const A = rgb(a), B = rgb(b); return toHex(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k); };
+  const lumOf = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const rgba = (c, a) => { const [r, g, b] = rgb(c); return `rgba(${r},${g},${b},${a})`; };
+  const CAT_PAL = { food: '#e8613c', treats: '#e84a8a', litter: '#2a9d8f', toys: '#f4a02a', health: '#2f9e6e', groom: '#d45d9e', bath: '#3aa6c9', beds: '#a0785a', bowls: '#4f7fd9', collar: '#e0457b', travel: '#5a6fd6', scratch: '#c7843f' };
+  function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+  // dominant brand colour of the packaging (ignores white, black and grey)
+  function paletteOf(art, cat) {
+    let accent = null;
+    try {
+      const c = toCanvas(art.c, 64), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, bins = Array.from({ length: 12 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]); if (s < 0.28 || l < 0.16 || l > 0.86) continue;
+        const w = s * (1 - Math.abs(l - 0.5) * 1.4), B = bins[Math.floor(h * 12) % 12]; B.w += w; B.r += d[i] * w; B.g += d[i + 1] * w; B.b += d[i + 2] * w;
+      }
+      const best = bins.reduce((a, b) => b.w > a.w ? b : a); const tot = bins.reduce((a, b) => a + b.w, 0);
+      if (best.w > 2 && best.w > tot * 0.18) accent = toHex(best.r / best.w, best.g / best.w, best.b / best.w);
+    } catch (e) { /* tainted or empty: fall back to the category colour */ }
+    accent = accent || CAT_PAL[cat] || '#e84a8a';
+    let [h, s, l] = hsl(...rgb(accent)); if (l > 0.62 || l < 0.32) { const c = l > 0.62 ? 0.5 : 0.42; accent = mixC(accent, l > 0.62 ? '#000000' : '#ffffff', Math.min(0.5, Math.abs(l - c) * 1.6)); }
+    void h; void s;
+    return { accent, deep: mixC(accent, '#0b0710', 0.78), light: mixC(accent, '#ffffff', 0.9), cream: mixC(accent, '#fffaf4', 0.95) };
+  }
+  function makePal(art, j) {
+    const p = paletteOf(art || { c: document.createElement('canvas') }, j.p.cat), a = j.ad || {};
+    ['accent', 'deep', 'light'].forEach(k => { if (HEX.test(a[k] || '')) p[k] = a[k]; });
+    if (lumOf(p.deep) > 0.12) p.deep = mixC(p.deep, '#000000', 0.55);
+    if (lumOf(p.light) < 0.6) p.light = mixC(p.light, '#ffffff', 0.7);
+    p.cream = mixC(p.light, '#ffffff', 0.5);
+    p.pop = mixC('#ffd36b', p.accent, 0.15); // warm highlight for the second headline colour on dark looks
+    return p;
+  }
+  // average brightness (0..1) of a part of the canvas, to choose dark or light text
+  function regionLum(x, X, Y, w, h) {
+    try {
+      const d = x.getImageData(Math.max(0, X | 0), Math.max(0, Y | 0), Math.max(1, w | 0), Math.max(1, h | 0)).data; let s = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4 * 16) { s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
+      return n ? s / n : 0.5;
+    } catch (e) { return 0.5; }
+  }
+  let grainC = null;
+  function finish(x, W, H, strength = 1) {
+    // vignette + fine film grain: the "photographed, not generated" finish
+    const v = x.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.78);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${0.22 * strength})`); x.save(); x.fillStyle = v; x.fillRect(0, 0, W, H); x.restore();
+    if (!grainC) { grainC = document.createElement('canvas'); grainC.width = grainC.height = 160; const g = grainC.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const n = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = n; id.data[i + 3] = 14; } g.putImageData(id, 0, 0); }
+    x.save(); x.globalCompositeOperation = 'overlay'; x.fillStyle = x.createPattern(grainC, 'repeat'); x.fillRect(0, 0, W, H); x.restore();
+  }
+  // studio set drawn in code when there is no AI scene: seamless wall, soft floor, spotlight, podium
+  function studioSet(x, W, H, pal, mood, cx, floorY, podW) {
+    const dark = mood === 'deep', vivid = mood === 'vivid';
+    const wallTop = dark ? mixC(pal.deep, '#000000', 0.35) : vivid ? mixC(pal.accent, '#ffffff', 0.18) : pal.cream;
+    const wallBot = dark ? pal.deep : vivid ? mixC(pal.accent, '#000000', 0.12) : pal.light;
+    let g = x.createLinearGradient(0, 0, 0, floorY); g.addColorStop(0, wallTop); g.addColorStop(1, wallBot); x.fillStyle = g; x.fillRect(0, 0, W, floorY + 2);
+    // floor with a soft horizon (infinity cove)
+    g = x.createLinearGradient(0, floorY - H * 0.05, 0, H); g.addColorStop(0, wallBot); g.addColorStop(0.18, dark ? mixC(pal.deep, '#ffffff', 0.06) : vivid ? mixC(pal.accent, '#000000', 0.2) : mixC(pal.light, pal.accent, 0.12)); g.addColorStop(1, dark ? '#050307' : vivid ? mixC(pal.accent, '#000000', 0.42) : mixC(pal.light, pal.accent, 0.3));
+    x.fillStyle = g; x.fillRect(0, floorY - H * 0.05, W, H);
+    // big soft key light behind the product + a second colour light
+    glow(x, cx, floorY - podW * 0.55, podW * 1.25, dark ? rgba(pal.accent, 0.55) : 'rgba(255,255,255,.9)');
+    glow(x, cx < W / 2 ? W * 0.95 : W * 0.05, H * 0.12, W * 0.55, rgba(dark ? pal.pop : pal.accent, dark ? 0.22 : 0.16));
+    // diagonal window light
+    x.save(); x.globalCompositeOperation = dark ? 'screen' : 'soft-light'; x.globalAlpha = dark ? 0.1 : 0.35;
+    for (let i = 0; i < 3; i++) { x.save(); x.translate(W * (0.12 + i * 0.13), -H * 0.05); x.rotate(0.42); const bg2 = x.createLinearGradient(0, 0, W * 0.07, 0); bg2.addColorStop(0, 'rgba(255,255,255,0)'); bg2.addColorStop(0.5, '#ffffff'); bg2.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = bg2; x.fillRect(0, 0, W * 0.07, H * 1.4); x.restore(); }
+    x.restore();
+    // out-of-focus bokeh in the brand colour
+    x.save(); for (let i = 0; i < 9; i++) { const bx = ((i * 337 + 90) % W), by = ((i * 211 + 60) % (floorY * 0.8)), br = W * (0.015 + (i % 3) * 0.012); glow(x, bx, by, br * 2.2, rgba(i % 2 ? pal.accent : '#ffffff', dark ? 0.28 : 0.4)); } x.restore();
+    podium(x, cx, floorY, podW, pal, mood);
+  }
+  function podium(x, cx, top, w, pal, mood) {
+    const dark = mood === 'deep', rx = w / 2, ry = rx * 0.17, hgt = w * 0.16;
+    const side = dark ? mixC(pal.deep, '#ffffff', 0.12) : mood === 'vivid' ? mixC(pal.accent, '#ffffff', 0.55) : '#ffffff';
+    const shade = dark ? mixC(pal.deep, '#000000', 0.4) : mixC(side, pal.accent, 0.28);
+    // floor shadow of the podium
+    x.save(); x.translate(cx, top + hgt); x.scale(1, 0.2); const sg = x.createRadialGradient(0, 0, 0, 0, 0, rx * 1.35); sg.addColorStop(0, 'rgba(0,0,0,.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sg; x.beginPath(); x.arc(0, 0, rx * 1.35, 0, 7); x.fill(); x.restore();
+    // body
+    const g = x.createLinearGradient(cx - rx, 0, cx + rx, 0); g.addColorStop(0, shade); g.addColorStop(0.35, side); g.addColorStop(0.62, side); g.addColorStop(1, shade);
+    x.fillStyle = g; x.beginPath(); x.moveTo(cx - rx, top); x.lineTo(cx - rx, top + hgt); x.ellipse(cx, top + hgt, rx, ry, 0, Math.PI, 0, true); x.lineTo(cx + rx, top); x.closePath(); x.fill();
+    // top face
+    const t = x.createLinearGradient(0, top - ry, 0, top + ry); t.addColorStop(0, dark ? mixC(side, '#ffffff', 0.12) : '#ffffff'); t.addColorStop(1, dark ? side : mixC('#ffffff', pal.accent, 0.08));
+    x.fillStyle = t; x.beginPath(); x.ellipse(cx, top, rx, ry, 0, 0, 7); x.fill();
+    x.strokeStyle = dark ? rgba(pal.pop, 0.55) : 'rgba(255,255,255,.9)'; x.lineWidth = Math.max(1.5, w * 0.006); x.beginPath(); x.ellipse(cx, top, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
+  }
+  // AI photo scene, scaled to cover; returns false when it did not load
+  async function sceneBg(x, W, H, src) {
+    const b = await loadImg(src); if (!b) return false;
+    const k = Math.max(W / b.width, H / b.height); x.drawImage(b, (W - b.width * k) / 2, (H - b.height * k) / 2, b.width * k, b.height * k); return true;
+  }
+  // the real product, grounded: contact shadow, ambient occlusion, soft key-light drop shadow, rim glow
+  function placeProduct(x, art, cx, bottom, maxW, maxH, pal, mood) {
+    if (!art) return null;
+    if (!art.cut) return drawProduct(x, art, cx, bottom, maxW, maxH, {});
+    const src = art.c, k = Math.min(maxW / src.width, maxH / src.height), w = src.width * k, h = src.height * k, X = cx - w / 2, Y = bottom - h;
+    glow(x, cx, Y + h * 0.45, Math.max(w, h) * 0.75, mood === 'deep' ? rgba(pal.accent, 0.45) : 'rgba(255,255,255,.55)');
+    x.save(); x.translate(cx, bottom); x.scale(1, 0.12); let g = x.createRadialGradient(0, 0, 0, 0, 0, w * 0.62); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(0.55, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, w * 0.62, 0, 7); x.fill(); x.restore();
+    x.save(); x.translate(cx, bottom); x.scale(1, 0.05); g = x.createRadialGradient(0, 0, 0, 0, 0, w * 0.4); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, w * 0.4, 0, 7); x.fill(); x.restore();
+    x.save(); x.shadowColor = 'rgba(0,0,0,.32)'; x.shadowBlur = Math.max(24, w * 0.09); x.shadowOffsetX = w * 0.035; x.shadowOffsetY = w * 0.04; x.drawImage(src, X, Y, w, h); x.restore();
+    return { X, Y, w, h };
+  }
+  // circular "100% ORIGINAL" stamp with text running around the ring
+  function stamp(x, cx, cy, r, bg, ink, word) {
+    x.save(); x.translate(cx, cy); x.rotate(-0.25);
+    x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = r * 0.5; x.shadowOffsetY = r * 0.14; x.fillStyle = bg; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.shadowColor = 'transparent';
+    x.strokeStyle = ink; x.globalAlpha = 0.55; x.lineWidth = Math.max(1.2, r * 0.025); x.beginPath(); x.arc(0, 0, r * 0.66, 0, 7); x.stroke(); x.globalAlpha = 1;
+    const ring = ' 100% ORIGINAL • SMART PET SHOP BD •'; x.font = `700 ${r * 0.15}px ${EN}`; x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const step = Math.PI * 2 / ring.length; for (let i = 0; i < ring.length; i++) { x.save(); x.rotate(i * step); x.fillText(ring[i], 0, -r * 0.82); x.restore(); }
+    x.rotate(0.25); x.font = `800 ${r * 0.3}px ${EN}`; x.fillText('100%', 0, -r * 0.1); x.font = `700 ${r * 0.17}px ${fnt(word)}`; x.fillText(word, 0, r * 0.22);
+    x.restore();
+  }
+  // frosted glass chip: blurs the picture under it, then a light tint and a fine border
+  function glassChip(x, canvasSrc, X, Y, w, h, o) {
+    const rad = o.radius != null ? o.radius : h / 2; x.save(); rr(x, X, Y, w, h, rad); x.clip();
+    try { x.filter = `blur(${Math.round(h * 0.45)}px)`; x.drawImage(canvasSrc, X, Y, w, h, X, Y, w, h); x.filter = 'none'; } catch (e) {}
+    x.fillStyle = o.tint; x.fillRect(X, Y, w, h); x.restore();
+    x.save(); rr(x, X + 0.5, Y + 0.5, w - 1, h - 1, rad); x.strokeStyle = o.stroke; x.lineWidth = 1.5; x.stroke(); x.restore();
+  }
+  function chipsRow(x, canvas, feats, cx, Y, maxW, W, o) {
+    const cs = W * 0.026, gap = W * 0.014, h = cs * 2.3, ic = cs * 0.95;
+    x.save(); x.font = `600 ${cs}px ${BN}`;
+    let ws = feats.map(f => x.measureText(f).width + cs * 2.4 + ic); x.restore();
+    let rows = [feats.map((_, i) => i)];
+    if (ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1) > maxW) rows = feats.length > 2 ? [[0, 1], [2]] : feats.map((_, i) => [i]);
+    let y = Y;
+    rows.forEach(idx => {
+      const list = idx.filter(i => feats[i]); ws = ws.map(w => Math.min(w, maxW));
+      const tw = list.reduce((a, i) => a + ws[i], 0) + gap * (list.length - 1); let X = o.align === 'left' ? cx : cx - tw / 2;
+      list.forEach(i => {
+        glassChip(x, canvas, X, y, ws[i], h, o);
+        x.save(); x.fillStyle = o.icon; x.beginPath(); x.arc(X + cs * 0.9 + ic / 2 - cs * 0.15, y + h / 2, ic / 2, 0, 7); x.fill();
+        x.strokeStyle = o.iconInk; x.lineWidth = Math.max(2, cs * 0.11); x.lineCap = 'round'; x.lineJoin = 'round'; const ix = X + cs * 0.9 + ic / 2 - cs * 0.15, iy = y + h / 2;
+        x.beginPath(); x.moveTo(ix - ic * 0.22, iy); x.lineTo(ix - ic * 0.04, iy + ic * 0.18); x.lineTo(ix + ic * 0.24, iy - ic * 0.16); x.stroke();
+        x.font = `600 ${cs}px ${BN}`; x.fillStyle = o.ink; x.textBaseline = 'middle'; x.textAlign = 'left';
+        const r = fit(x, feats[i], { size: cs, weight: 600, font: BN, maxW: ws[i] - cs * 2.2 - ic, maxLines: 1, min: cs * 0.7 }); x.font = `600 ${r.size}px ${BN}`;
+        x.fillText(r.lines[0], X + cs * 1.25 + ic, y + h / 2 + cs * 0.08); x.restore();
+        X += ws[i] + gap;
+      });
+      y += h + gap;
+    });
+    return y - Y - gap;
+  }
+  function cta(x, str, X, Y, s, pal, align, dark) {
+    const label = (str || 'এখনই অর্ডার করুন').replace(/\s*→\s*$/, '') + '  →';
+    return pill(x, label, X, Y, { size: s, bg: dark ? `${pal.pop}` : pal.accent, color: dark ? pal.deep : '#ffffff', align, shadow: rgba(dark ? '#000000' : pal.accent, 0.45), pad: 1.1 });
+  }
+  function slimFooter(x, W, H, j, ink, bar) {
+    const fh = W * 0.075, y = H - fh;
+    x.save(); if (bar) { x.fillStyle = bar; x.fillRect(0, y, W, fh); }
+    const s = W * 0.024, cy = y + fh / 2; x.textBaseline = 'middle'; x.fillStyle = ink;
+    x.font = `700 ${s}px ${BN}`; x.textAlign = 'left'; x.fillText('📞 ' + (j.shop.phone || ''), W * 0.06, cy + s * 0.08);
+    x.font = `600 ${s * 0.95}px ${BN}`; x.textAlign = 'center'; x.globalAlpha = 0.9; x.fillText('🚚 সারা দেশে হোম ডেলিভারি', W / 2, cy + s * 0.08); x.globalAlpha = 1;
+    x.font = `700 ${s * 0.9}px ${EN}`; x.textAlign = 'right'; x.fillText(j.shop.site || 'smartpetshopbd.pages.dev', W * 0.94, cy);
+    x.restore(); return fh;
+  }
+  function kickerOf(j) { const k = String((j.ad && j.ad.kicker) || '').replace(/[^\w &+.'-]/g, '').trim().slice(0, 34); return (k || tagLine(j)).toUpperCase(); }
+
+  async function designer(x, W, H, j, art) {
+    const ad = j.ad || {}, pal = makePal(art, j), ratio = H / W, tall = ratio > 1.5, sq = ratio < 1.1;
+    let layout = ['stage', 'split', 'hero'].includes(ad.layout) ? ad.layout : 'stage';
+    if (sq && layout === 'hero') layout = 'stage'; if (tall && layout === 'split') layout = 'hero';
+    let mood = ['light', 'deep', 'vivid'].includes(ad.mood) ? ad.mood : 'light';
+    const M = W * 0.065, feats = featuresOf(j).slice(0, 3);
+    // 1) background: AI photo scene, or our own studio set
+    const fh0 = W * 0.075, chipsH = W * 0.026 * 2.3, ctaY = H - fh0 - W * 0.04 - W * 0.06, chipsY = sq ? ctaY + W * 0.06 - chipsH : ctaY - W * 0.03 - chipsH;
+    // where the product stands: the podium / floor line is drawn exactly there
+    const floorY = layout === 'hero' ? H * (tall ? 0.6 : 0.56) : layout === 'split' ? H * 0.8 : chipsY - W * 0.07;
+    const pcx = layout === 'split' ? W * 0.69 : W / 2;
+    const podW = W * (layout === 'split' ? 0.5 : sq ? 0.46 : 0.56);
+    const hasScene = j.bg ? await sceneBg(x, W, H, j.bg) : false;
+    if (!hasScene) studioSet(x, W, H, pal, mood, pcx, floorY, podW);
+    else { // decide text colour from the real picture, and lay a soft colour scrim where the text goes
+      const topLum = regionLum(x, 0, 0, W, H * 0.3);
+      mood = topLum < 0.48 ? 'deep' : 'light';
+      const sc = x.createLinearGradient(0, 0, 0, H * 0.42); const c = mood === 'deep' ? pal.deep : pal.cream;
+      sc.addColorStop(0, rgba(c, 0.78)); sc.addColorStop(0.6, rgba(c, 0.32)); sc.addColorStop(1, rgba(c, 0));
+      x.fillStyle = sc; x.fillRect(0, 0, W, H * 0.42);
+      if (layout === 'split') { const sg = x.createLinearGradient(0, 0, W * 0.62, 0); sg.addColorStop(0, rgba(c, 0.72)); sg.addColorStop(1, rgba(c, 0)); x.fillStyle = sg; x.fillRect(0, 0, W * 0.62, H); }
+    }
+    const dark = mood === 'deep' || mood === 'vivid';
+    const ink = dark ? '#ffffff' : mixC(pal.deep, '#000000', 0.2), soft = dark ? 'rgba(255,255,255,.78)' : rgba(pal.deep, 0.72), accent = dark ? pal.pop : pal.accent;
+    const fh = W * 0.075;
+    // 2) top bar: logo + kicker
+    const top = M * 0.75, ls = W * 0.1;
+    const lh = await logo(x, M, top, ls, { plate: dark ? 'rgba(255,255,255,.94)' : '#ffffff' });
+    x.save(); x.font = `700 ${W * 0.019}px ${EN}`; x.letterSpacing = '5px'; x.fillStyle = soft; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(kickerOf(j), W - M, top + lh / 2); x.restore();
+    x.save(); x.fillStyle = accent; x.fillRect(W - M - W * 0.06, top + lh / 2 + W * 0.022, W * 0.06, Math.max(3, W * 0.004)); x.restore();
+    let y = top + Math.max(lh, W * 0.09) + W * 0.04;
+    const shadow = hasScene ? (dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.6)') : null;
+    if (layout === 'split') {
+      const colW = W * 0.47;
+      y += headline(x, j.head, M, y, { size: W * 0.085, maxW: colW, maxLines: 4, ink, accent, shadow, lh: 1.1 }).h + W * 0.025;
+      x.save(); x.fillStyle = accent; x.fillRect(M, y, W * 0.08, Math.max(4, W * 0.005)); x.restore(); y += W * 0.035;
+      y += text(x, j.title || j.p.name, M, y, { size: W * 0.036, weight: 800, font: EN, color: ink, maxW: colW, maxLines: 3, lh: 1.15 }).h + W * 0.012;
+      if (j.p.size) { y += text(x, j.p.size, M, y, { size: W * 0.026, weight: 600, font: EN, color: soft, maxW: colW, maxLines: 1 }).h + W * 0.03; }
+      y += bullets(x, feats, M, y, { size: W * 0.03, color: ink, dot: accent, tick: dark ? pal.deep : '#fff', maxW: colW, max: 3, gap: 1.75 }) + W * 0.03;
+      const bottom = H - fh - W * 0.05;
+      cta(x, j.tag, M, Math.min(Math.max(y, bottom - W * 0.16), bottom - W * 0.07), W * 0.03, pal, 'left', dark);
+      if (hasScene) { /* product stands on the AI scene's floor */ }
+      const r = placeProduct(x, art, pcx, floorY, W * 0.46, floorY - top - lh - W * 0.05, pal, mood);
+      if (r) stamp(x, Math.min(W - M - W * 0.07, r.X + r.w - W * 0.01), Math.max(top + lh + W * 0.09, r.Y + W * 0.05), W * 0.075, dark ? pal.pop : pal.accent, dark ? pal.deep : '#ffffff', j.badge || 'অরিজিনাল');
+    } else if (layout === 'hero') {
+      // big product first, then a glass text panel
+      const pTop = y, r = placeProduct(x, art, W / 2, floorY, W * 0.72, floorY - pTop, pal, mood);
+      if (r) stamp(x, Math.min(W - M - W * 0.08, r.X + r.w + W * 0.02), r.Y + W * 0.09, W * 0.085, dark ? pal.pop : pal.accent, dark ? pal.deep : '#ffffff', j.badge || 'অরিজিনাল');
+      const panY = floorY + W * 0.06, panH = H - fh - W * 0.04 - panY;
+      glassChip(x, x.canvas, M * 0.7, panY, W - M * 1.4, panH, { tint: dark ? 'rgba(15,10,20,.42)' : 'rgba(255,255,255,.55)', stroke: dark ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.9)', radius: W * 0.05 });
+      let py = panY + W * 0.045;
+      py += headline(x, j.head, W / 2, py, { size: W * (tall ? 0.085 : 0.072), maxW: W - M * 2.6, maxLines: 2, ink, accent, align: 'center' }).h + W * 0.008;
+      py += text(x, j.title || j.p.name, W / 2, py, { size: W * 0.03, weight: 700, font: EN, color: soft, maxW: W * 0.78, maxLines: 1, align: 'center' }).h + W * 0.03;
+      py += chipsRow(x, x.canvas, feats, W / 2, py, W - M * 2.6, W, { tint: dark ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.7)', stroke: dark ? 'rgba(255,255,255,.22)' : rgba(pal.accent, 0.25), ink, icon: accent, iconInk: dark ? pal.deep : '#fff' }) + W * 0.035;
+      if (py + W * 0.06 < H - fh - W * 0.04) cta(x, j.tag, W / 2, py, W * 0.032, pal, 'center', dark);
+    } else { // stage: centred headline, product on the podium, glass benefit chips, button
+      y += headline(x, j.head, W / 2, y, { size: W * (tall ? 0.095 : sq ? 0.072 : 0.084), maxW: W - M * 2, maxLines: 2, ink, accent, align: 'center', shadow }).h + W * 0.006;
+      y += text(x, (j.title || j.p.name) + (j.p.size ? '  ·  ' + j.p.size : ''), W / 2, y, { size: W * 0.029, weight: 700, font: EN, color: soft, maxW: W * 0.84, maxLines: 1, align: 'center' }).h + W * 0.02;
+      const bottom = floorY;
+      const r = placeProduct(x, art, W / 2, bottom, W * (sq ? 0.5 : 0.62), bottom - y, pal, mood);
+      if (r) stamp(x, Math.min(W - M - W * 0.075, r.X + r.w + W * 0.035), r.Y + W * 0.085, W * 0.08, dark ? pal.pop : pal.accent, dark ? pal.deep : '#ffffff', j.badge || 'অরিজিনাল');
+      chipsRow(x, x.canvas, feats, W / 2, chipsY, W - M * 2, W, { tint: dark ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.62)', stroke: dark ? 'rgba(255,255,255,.25)' : rgba(pal.accent, 0.22), ink, icon: accent, iconInk: dark ? pal.deep : '#fff' });
+      if (!sq) cta(x, j.tag, W / 2, ctaY, W * 0.031, pal, 'center', dark);
+    }
+    finish(x, W, H, hasScene ? 0.8 : 1);
+    slimFooter(x, W, H, j, dark ? '#ffffff' : ink, dark ? 'rgba(0,0,0,.38)' : 'rgba(255,255,255,.72)');
+  }
+  PAINT.designer = designer;
+
   async function render(canvas, job) {
     await fonts();
     const [W, H] = SIZES[job.size] || SIZES.post;
@@ -588,5 +820,5 @@
     canvas._freshCut = art && art.fresh ? art.fresh : null;
     return canvas;
   }
-  const PE = window.PosterEngine = { SIZES, STYLES, ALIAS, render, loadImg, fonts, productArt, aiCut: true };
+  const PE = window.PosterEngine = { SIZES, STYLES, ALIAS, render, loadImg, fonts, productArt, paletteOf, aiCut: true };
 })();

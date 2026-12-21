@@ -5,7 +5,10 @@ import { products, settings, esc, pname, img, CAT, PUBLIC } from '../_seo.js';
 export async function onRequestGet({ request, env, params }) {
   const id = String(params.id || '').replace(/\.html$/, '');
   const all = await products(env, request), p = all.find(x => x.id === id);
-  if (!p) return Response.redirect(PUBLIC + '/', 302);
+  if (!p) { // gone or mistyped product: a real 404 (so Google drops it) that still helps the visitor shop
+    let html = ''; try { html = await (await env.ASSETS.fetch(new URL('/404.html', request.url))).text(); } catch (e) {}
+    return new Response(html || `<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Product not found | Smart Pet Shop BD</title><p>This product is no longer available. <a href="/">Shop all products</a></p>`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' } });
+  }
   const S = await settings(env, request);
   const name = pname(p), cat = CAT[p.cat] || ['Pet Supplies', 'পেট সাপ্লাই'], url = `${PUBLIC}/p/${encodeURIComponent(p.id)}`;
   const desc0 = String(p.desc_en || p.desc_bn || '').replace(/\s+/g, ' ').trim();
