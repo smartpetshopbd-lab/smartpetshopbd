@@ -3,6 +3,7 @@
 //       Prices, delivery charge and coupon are re-checked here against the shop's own data.
 // GET  ?id=SP-XXXX&phone=01XXXXXXXXX : order tracking for the customer (only with the matching phone number).
 import { json, logActivity } from './_util.js';
+import { queueOrder } from './_orders.js';
 const clean = (s, m = 200) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, m);
 const phone = s => clean(s, 20).replace(/[\s-]/g, '').replace(/^\+?88/, '');
 
@@ -76,7 +77,10 @@ export async function onRequestPost({ request, env }) {
     name: clean(b.name, 80), phone: phone(b.phone), addr: clean(b.addr, 300), note: clean(b.note, 300) };
   if (pay) { o.pay = pay; o.paid = 0; }
   orders.unshift(o);
-  await env.DATA.put('store:orders', JSON.stringify(orders.slice(0, 3000)));
+  try { await env.DATA.put('store:orders', JSON.stringify(orders.slice(0, 3000))); }
+  catch (e) { // KV daily write limit reached: keep the order in the D1 backup (if the shop has one) so it is never lost
+    if (!(await queueOrder(env, o))) return json({ ok: false, error: 'busy', id }, 503);
+  }
   const payTxt = pay ? (pay.mode === 'cod' ? ' · ক্যাশ অন ডেলিভারি' : ` · bKash ${pay.trx} ৳${pay.amount}${pay.trxDup ? ' (TrxID আগেও এসেছে!)' : ''}`) : '';
   await logActivity(env, 'website', `নতুন অর্ডার ${id}: ${items[0].name}${items.length > 1 ? ' +' + (items.length - 1) : ''} · ৳${total}${payTxt}`, 'order');
   return json({ ok: true, id, total, fee, discount });

@@ -197,10 +197,55 @@ function setStatus(o, s) {
 }
 async function quickStatus(id, s, btn) {
   busy(btn, true);
-  try { await updateOrder(id, o => setStatus(o, s), `অর্ডার ${id}: ${STATUS[s]}`); toast(s === 'delivered' ? '📦 ডেলিভারি সম্পন্ন হিসেবে রাখা হলো' : '✅ ' + STATUS[s]); go(ST.cur); }
+  try { const o = await updateOrder(id, o => setStatus(o, s), `অর্ডার ${id}: ${STATUS[s]}`); toast(s === 'delivered' ? '📦 ডেলিভারি সম্পন্ন হিসেবে রাখা হলো' : '✅ ' + STATUS[s]); go(ST.cur); if (s === 'confirmed') setTimeout(() => confirmMsg(o), 350); }
   catch (e) { toast('❌ ' + e.message); busy(btn, false); }
 }
 const orderAddr = o => [o.addr, o.upz, o.dist].filter(Boolean).join(', ');
+/* ---- confirmation message to the customer after "confirmed" ---- */
+const SMS_DEF = 'প্রিয় {name}, আপনার অর্ডার {id} কনফার্ম হয়েছে। মোট ৳{total}। শীঘ্রই ডেলিভারি হবে। ধন্যবাদ, Smart Pet Shop BD {shop}';
+const smsFill = (t, o) => String(t || SMS_DEF).replace(/\{(\w+)\}/g, (m, k) => ({ name: (o.name || 'গ্রাহক').split(' ')[0], id: o.id, total: o.total, shop: (ST.settings && ST.settings.phone) || '', items: (o.items || []).map(x => x.name).join(', ').slice(0, 60) }[k] ?? m));
+async function smsCfg(force) { if (!ST.sms || force) { try { ST.sms = await api('sms'); } catch (e) { ST.sms = { ready: false, tpl: SMS_DEF }; } } return ST.sms; }
+async function confirmMsg(o) {
+  if (!o || !o.phone) return;
+  const c = await smsCfg();
+  if (c.ready && c.auto) { // automatic SMS from the server
+    try { await api('sms', { body: { action: 'send', id: o.id } }); toast('📱 কাস্টমারকে কনফার্মেশন SMS পাঠানো হয়েছে', 4000); return; }
+    catch (e) { toast('⚠️ SMS যায়নি: ' + e.message, 6000); }
+  }
+  const txt = smsFill(c.tpl, o), ph = String(o.phone).replace(/\D/g, '').replace(/^88/, ''), wa = (ph.startsWith('0') ? '88' + ph : ph);
+  modal(`<div class="between"><h3>📱 কাস্টমারকে কনফার্মেশন পাঠান</h3><button class="ibtn" data-close>✕</button></div>
+   <p class="muted small" style="margin:8px 0">${c.ready ? 'অটো SMS বন্ধ আছে।' : 'অটো SMS এখনো চালু হয়নি (সেটিংস → 📱 কাস্টমার SMS)।'} এক চাপে নিজের ফোন থেকে পাঠাতে পারেন:</p>
+   <textarea id="cmTxt" style="min-height:110px">${esc(txt)}</textarea>
+   <div class="row" style="margin-top:10px"><a class="btn primary" id="cmSms" href="#">💬 SMS পাঠান</a><a class="btn teal" id="cmWa" target="_blank" rel="noopener" href="#">WhatsApp</a>${c.ready ? '<button class="btn" id="cmAuto">📡 সার্ভার থেকে SMS</button>' : '<button class="btn" id="cmSet">⚙️ অটো SMS চালু করুন</button>'}<span class="sp"></span><button class="btn" data-close>পরে</button></div>`, el => {
+    const t = () => $('#cmTxt', el).value;
+    $('#cmSms', el).onclick = e => { e.currentTarget.href = 'sms:' + ph + '?body=' + encodeURIComponent(t()); };
+    $('#cmWa', el).onclick = e => { e.currentTarget.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(t()); };
+    const au = $('#cmAuto', el); if (au) au.onclick = async () => { busy(au, true); try { await api('sms', { body: { action: 'send', id: o.id } }); toast('📱 SMS পাঠানো হয়েছে'); closeModal(); } catch (e) { toast('❌ ' + e.message, 5000); busy(au, false); } };
+    const st = $('#cmSet', el); if (st) st.onclick = () => { closeModal(); go('settings'); setTimeout(() => { const k = $('#smsCard'); k && k.scrollIntoView({ behavior: 'smooth' }); }, 400); };
+  });
+}
+function smsCardHtml(c) {
+  const own = ST.user && ['owner', 'manager'].includes(ST.user.role);
+  return `<h3>📱 কাস্টমার SMS <span class="r">${c.ready ? '✅ চালু' : 'এখনো সেট করা হয়নি'}</span></h3>
+   <p class="muted small" style="margin:0 0 10px">অর্ডার "কনফার্ম" করলেই কাস্টমারের নম্বরে নিজে থেকে SMS চলে যাবে। এর জন্য যেকোনো বাংলাদেশি SMS কোম্পানিতে (যেমন bulksmsbd.net) অ্যাকাউন্ট খুলে টাকা রিচার্জ করে API key আর Sender ID এখানে বসান। প্রতি SMS সাধারণত ৩০-৫০ পয়সা।</p>
+   <div class="fields"><div><label>SMS কোম্পানি</label><select id="smP"><option value="bulksmsbd" ${c.provider !== 'custom' ? 'selected' : ''}>BulkSMSBD (bulksmsbd.net)</option><option value="custom" ${c.provider === 'custom' ? 'selected' : ''}>অন্য কোম্পানি (লিংক দিয়ে)</option></select></div>
+    <div data-smp="bulksmsbd"><label>API key ${c.hasKey ? '(সেভ করা আছে, বদলাতে নতুনটা লিখুন)' : ''}</label><input id="smK" type="password" autocomplete="off" placeholder="${c.hasKey ? '••••••••' : 'API key'}"></div>
+    <div data-smp="bulksmsbd"><label>Sender ID</label><input id="smS" value="${esc(c.sender || '')}" placeholder="যেমন 8809617XXXXXX"></div>
+    <div data-smp="custom" class="full"><label>পাঠানোর লিংক ({number} আর {message} সহ)</label><input id="smU" value="${esc(c.url || '')}" placeholder="https://.../send?api_key=XXX&to={number}&text={message}"></div>
+    <div class="full"><label>মেসেজ ({name} {id} {total} {shop} বসবে নিজে থেকে)</label><textarea id="smT" style="min-height:80px">${esc(c.tpl || SMS_DEF)}</textarea></div></div>
+   <div class="setrow"><div class="grow"><b>কনফার্ম করলেই অটো SMS</b><small>বন্ধ রাখলে কনফার্মের পর এক চাপে নিজে পাঠানোর অপশন আসবে</small></div>${sw('smA', c.auto !== false)}</div>
+   <div class="row" style="margin-top:10px">${own ? '<button class="btn primary" id="smSave">💾 সেভ</button>' : '<span class="muted small">শুধু মালিক/ম্যানেজার বদলাতে পারবেন</span>'}<input id="smTo" placeholder="পরীক্ষার নম্বর 01…" inputmode="tel" style="max-width:170px"><button class="btn" id="smTest">📨 পরীক্ষা SMS</button></div>`;
+}
+async function mountSms() {
+  const box = $('#smsCard'); if (!box) return;
+  const c = await smsCfg(true); box.innerHTML = smsCardHtml(c);
+  const vis = () => $$('[data-smp]', box).forEach(x => x.style.display = x.dataset.smp === $('#smP', box).value ? '' : 'none'); vis(); $('#smP', box).onchange = vis;
+  const sv = $('#smSave', box); if (sv) sv.onclick = async e => { busy(e.target, true);
+    try { const j = await api('sms', { body: { action: 'save', provider: $('#smP', box).value, key: $('#smK', box).value, sender: $('#smS', box).value, url: $('#smU', box).value, tpl: $('#smT', box).value, auto: $('#smA', box).checked } });
+      toast(j.ready ? '✅ SMS চালু হয়েছে' : '💾 সেভ হয়েছে, তবে API key/Sender ID বা লিংক এখনো পুরো হয়নি', 5000); mountSms(); } catch (er) { toast('❌ ' + er.message, 5000); busy(e.target, false); } };
+  $('#smTest', box).onclick = async e => { const to = $('#smTo', box).value.trim(); if (!to) return toast('পরীক্ষার জন্য একটা নম্বর লিখুন'); busy(e.target, true);
+    try { await api('sms', { body: { action: 'test', phone: to } }); toast('✅ পরীক্ষা SMS পাঠানো হয়েছে'); } catch (er) { toast('❌ ' + er.message, 6000); } busy(e.target, false); };
+}
 const isToday = t => dhaka(t) === dhaka();
 function customersFromOrders() {
   const m = {};
@@ -289,8 +334,8 @@ function openOrder(id) {
       const v = { name: $('#oName').value.trim(), phone: $('#oPhone').value.trim(), addr: $('#oAddr').value.trim(), fee: Number($('#oFee').value) || 0, note: $('#oNote').value };
       const paid = $('#oPaid') ? ($('#oPaid').checked ? (Number($('#oPaidAmt').value) || 0) : 0) : null;
       try {
-        await updateOrder(o.id, x => { Object.assign(x, v); x.total = x.subtotal - (x.discount || 0) + x.fee; setStatus(x, ns); if (paid !== null) x.paid = paid; }, `অর্ডার ${o.id} আপডেট${old !== ns ? ': ' + STATUS[ns] : ''}`);
-        toast('✅ অর্ডার সেভ হয়েছে'); closeModal(); go(ST.cur);
+        const x2 = await updateOrder(o.id, x => { Object.assign(x, v); x.total = x.subtotal - (x.discount || 0) + x.fee; setStatus(x, ns); if (paid !== null) x.paid = paid; }, `অর্ডার ${o.id} আপডেট${old !== ns ? ': ' + STATUS[ns] : ''}`);
+        toast('✅ অর্ডার সেভ হয়েছে'); closeModal(); go(ST.cur); if (old !== 'confirmed' && ns === 'confirmed') setTimeout(() => confirmMsg(x2), 350);
       } catch (er) { toast('❌ ' + er.message); busy(e.target, false); }
     };
     $('#oPrint', el).onclick = () => printInvoices([o]);
@@ -831,6 +876,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 VIEWS.settings = () => { const S = ST.settings; const F = [['phone', 'ফোন নম্বর'], ['whatsapp', 'WhatsApp নম্বর (8801… ফরম্যাটে)'], ['messenger', 'Messenger ইউজারনেম (m.me/ এর পরের অংশ)'], ['facebook', 'ফেসবুক পেজের লিংক'], ['email', 'ইমেইল'], ['address_bn', 'ঠিকানা (বাংলা)'], ['address_en', 'ঠিকানা (English)'], ['hours_bn', 'খোলার সময় (বাংলা)'], ['hours_en', 'খোলার সময় (English)'], ['free_delivery', 'কত টাকার উপরে ফ্রি ডেলিভারি (০ = বন্ধ)', 1]];
   return `<div class="card"><h3>🏪 দোকানের তথ্য <span class="r">সাইটে সব জায়গায় এটাই দেখাবে</span></h3><div class="fields">${F.map(([k, l, n]) => `<div><label>${l}</label><input data-sk="${k}" ${n ? 'type="number"' : ''} value="${esc(S[k] ?? '')}"></div>`).join('')}</div><button class="btn primary" id="sSave" style="margin-top:14px">💾 সেভ করুন</button></div>
   ${shopSetCard(S)}
+  <div class="card" id="smsCard"><h3>📱 কাস্টমার SMS</h3><p class="muted small">লোড হচ্ছে…</p></div>
   <div class="card"><h3>🎨 থিম ও লুক</h3><div class="setrow"><div class="grow"><b>থিম স্টুডিও</b><small>১৬টা রঙের থিম, কার্ড স্টাইল, ব্যাকগ্রাউন্ড, ফন্ট ও লেখার সাইজ</small></div><button class="btn sm primary" data-go="themes">🎨 খুলুন</button></div><div class="setrow"><div class="grow"><b>ডার্ক মোড</b><small>রাতে চোখে আরাম</small></div>${sw('sDark', document.documentElement.dataset.theme !== 'light')}</div>
   <div class="setrow"><div class="grow"><b>অ্যানিমেশন কম</b><small>পুরনো ফোনে দ্রুত চলবে</small></div>${sw('sCalm', localStorage.getItem('spsb_calm') === '1')}</div>
   <div class="setrow"><div class="grow"><b>অ্যাপ ইনস্টল</b><small>হোম স্ক্রিনে আইকন হিসেবে রাখুন</small></div><button class="btn sm" id="sInst">ইনস্টল</button></div>
@@ -872,7 +918,7 @@ function mountShopSet() {
   };
 }
 MOUNT.settings = () => {
-  mountShopSet();
+  mountShopSet(); mountSms();
   $('#sSave').onclick = async e => { $$('[data-sk]').forEach(i => ST.settings[i.dataset.sk] = i.type === 'number' ? Number(i.value) || 0 : i.value.trim()); busy(e.target, true); try { await saveSite(['settings'], 'দোকানের তথ্য আপডেট'); } catch (er) { toast('❌ ' + er.message); } busy(e.target, false); };
   $('#sDark').onchange = e => setTheme(e.target.checked ? 'dark' : 'light');
   $('#sCalm').onchange = e => { localStorage.setItem('spsb_calm', e.target.checked ? '1' : '0'); toast('পরের বার খুললে কাজ করবে'); };

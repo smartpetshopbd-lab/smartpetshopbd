@@ -32,6 +32,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!r || !r.ok || !TYPES.test(type)) return new Response('not found', { status: 404 });
   const buf = await r.arrayBuffer();
   if (buf.byteLength > 8_000_000) return Response.redirect(u, 302);
-  await env.DATA.put(k, buf, { metadata: { type, u: u.slice(0, 300), t: Date.now() } });
+  // Keep our own copy of the normal photo (survives the outside link going away). The HD poster copy is only cached at the edge:
+  // Cloudinary keeps it, and KV writes are limited per day. A full write quota must never break a photo.
+  if (!hdU) { try { await env.DATA.put(k, buf, { metadata: { type, u: u.slice(0, 300), t: Date.now() } }); } catch (e) {} }
   const res = out(buf, type, 'origin'); waitUntil(cache.put(ck, res.clone())); return res;
 }

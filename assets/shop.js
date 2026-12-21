@@ -146,7 +146,15 @@ async function coPlace() {
     name: cust.name, phone: normPhone(cust.phone), addr: cust.addr, note: cust.note, coupon: couponObj() ? couponObj().code : '', discount: disc(), weight: +cartWeight().toFixed(2), pay, sig };
   let j = null; try { j = await (await fetch('/api/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch (e) {}
   coBusy = false;
-  if (!j || !j.ok) { coDraw(); return coErr('অর্ডার পাঠানো যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন, অথবা নিচের WhatsApp বাটনে অর্ডার দিন।'); }
+  if (!j || !j.ok) { // never lose the order: offer to send the whole order on WhatsApp in one tap
+    coDraw(); coErr('অর্ডার এই মুহূর্তে সার্ভারে পাঠানো গেল না। নিচের সবুজ বাটনে চাপ দিলে পুরো অর্ডারটা WhatsApp-এ আমাদের কাছে চলে আসবে।');
+    const e = $('#xerr'); if (e && S.whatsapp) {
+      const t = orderText() + `\nName: ${cust.name || ''}\nPhone: ${normPhone(cust.phone)}\nAddress: ${cust.addr || ''}, ${upzBn(cust.dist, cust.upz)}, ${distBn(cust.dist)}` + (pay.trx ? `\nbKash TrxID: ${pay.trx} (${money(pay.amount)})` : '\nPayment: Cash on delivery');
+      const a = document.createElement('a'); a.className = 'btn b-wa full'; a.target = '_blank'; a.rel = 'noopener'; a.style.marginTop = '10px';
+      a.href = waLink(t); a.textContent = '✅ WhatsApp-এ অর্ডার পাঠান'; e.after(a);
+    }
+    return;
+  }
   coDone = { id: j.id, total: j.total ?? grand(), text: orderText() + `\nOrder ID: ${j.id}` + (pay.trx ? `\nbKash TrxID: ${pay.trx} (${money(pay.amount)})` : ''), phone: normPhone(cust.phone), pay };
   const my = JSON.parse(localStorage.getItem('spsOrders') || '[]'); my.unshift({ id: j.id, phone: coDone.phone, t: Date.now(), total: coDone.total }); localStorage.setItem('spsOrders', JSON.stringify(my.slice(0, 10)));
   cart = {}; saveCart(); cust.coupon = ''; localStorage.setItem('spsCust', JSON.stringify(cust)); syncCart(); coSuccess(); confetti();
