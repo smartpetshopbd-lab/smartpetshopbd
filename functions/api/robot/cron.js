@@ -24,12 +24,14 @@ export async function onRequestPost({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
   let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
   if (b.action === 'fbcheck') { // read-only health check of the Facebook connection (the "Facebook check" workflow); never returns the token
+    let kv = 'ok'; try { await env.DATA.put('sys:kvtest', String(Date.now()), { expirationTtl: 3600 }); } catch (e) { kv = String(e.message || e); }
+    if (b.kvonly) return json({ ok: true, kv });
     const fb = await getFb(env), posts = (await getPosts(env)).slice(0, 8).map(x => ({ t: new Date(x.t).toISOString(), name: x.name, by: x.by, site: x.site, fb: x.fb }));
-    if (!fb) return json({ ok: true, connected: false, posts });
+    if (!fb) return json({ ok: true, kv, connected: false, posts });
     const G = path => fetch(GRAPH + path + (path.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(fb.token)).then(r => r.json()).catch(e => ({ error: { message: String(e) } }));
     const [page, dbg, perms] = await Promise.all([G(`/${fb.page}?fields=id,name,fan_count,is_published,verification_status`), G(`/debug_token?input_token=${encodeURIComponent(fb.token)}`), G(`/me?fields=id,name`)]);
     const d = dbg.data || {};
-    return json({ ok: true, connected: true, stored: { page: fb.page, name: fb.name, via: fb.via, exp: fb.exp, bad: fb.bad, t: fb.t }, page, me: perms,
+    return json({ ok: true, kv, connected: true, stored: { page: fb.page, name: fb.name, via: fb.via, exp: fb.exp, bad: fb.bad, t: fb.t }, page, me: perms,
       token: { type: d.type, app: d.application, valid: d.is_valid, expires: d.expires_at, scopes: d.scopes, granular: d.granular_scopes, error: d.error || dbg.error }, posts });
   }
   const cfg = await getCfg(env), st = await getState(env);
