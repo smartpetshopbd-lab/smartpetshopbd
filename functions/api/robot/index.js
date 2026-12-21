@@ -13,7 +13,7 @@ export async function onRequestGet({ request, env }) {
   return json({ ok: true, cfg, slots: slotsOf(cfg), done: st.done, next: nextSlot(cfg, st), claim: st.claim ? { slot: st.claim.slot, t: st.claim.t } : null,
     last: st.last, fresh: st.fresh, posts: posts.slice(0, 60),
     fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t, exp: fb.exp == null ? null : fb.exp, bad: fb.bad || null } : { connected: false },
-    ai: { on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY } });
+    easyFb: !!env.FB_APP_SECRET, ai: { on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY } });
 }
 
 async function fbConnect(env, token, pageId) {
