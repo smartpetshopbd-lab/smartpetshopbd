@@ -3,7 +3,7 @@
 // POST {jobId, image} -> the workflow rendered the poster in headless Chrome; publish it to the website and Facebook.
 import { json, logActivity } from '../_util.js';
 import { verifyGithub } from '../_oidc.js';
-import { getCfg, getState, saveState, dueSlot, buildJob, publish } from '../_robot.js';
+import { getCfg, getState, saveState, dueSlot, buildJob, publish, saveCut, siteData } from '../_robot.js';
 
 export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
@@ -32,6 +32,9 @@ export async function onRequestPost({ request, env }) {
   const img = String(b.image || '').replace(/^data:image\/\w+;base64,/, '');
   if (img.length < 1000 || img.length > 4_000_000) return json({ ok: false, error: 'bad image' }, 400);
   const j = st.claim.job;
+  if (b.cut && j.pid) { // the robot made a fresh AI cut-out: keep it for next time
+    try { const prods = await siteData(env, request, 'products.json'); const p = (prods || []).find(x => x.id === j.pid); if (p) await saveCut(env, p.id, p.image, String(b.cut).replace(/^data:image\/png;base64,/, '')); } catch (e) {}
+  }
   const post = await publish(env, new URL(request.url).origin, { b64: img, pid: j.pid, name: j.name, price: j.price, head: j.head, caption: j.caption, style: j.style, by: 'robot', site: cfg.site, fb: cfg.fb });
   st.done[st.claim.slot] = { t: Date.now(), id: post.id, pid: j.pid };
   st.last[j.pid] = Date.now();
