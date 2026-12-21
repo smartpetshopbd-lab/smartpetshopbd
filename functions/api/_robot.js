@@ -79,8 +79,16 @@ export function queue(cfg, st, products) {
   };
   return list.map(p => ({ p, s: score(p) })).sort((a, b) => b.s - a.s).map(x => x.p);
 }
-export function nextStyle(cfg, st, ai) {
-  const list = cfg.styles.slice(); if (ai && cfg.aiBg) list.push('scene');
+const CAT_STYLES = { food: ['clean', 'fresh', 'magazine', 'luxe'], treats: ['blush', 'bold', 'clean'], litter: ['fresh', 'clean', 'magazine'], toys: ['bold', 'neon', 'blush'],
+  health: ['fresh', 'clean'], groom: ['blush', 'clean', 'fresh'], bath: ['fresh', 'blush'], beds: ['blush', 'luxe', 'clean'], bowls: ['clean', 'bold'], collar: ['neon', 'blush'], travel: ['magazine', 'bold'], scratch: ['bold', 'fresh'] };
+const PREMIUM = /royal canin|whiskas|me-o|reflex|bonacibo|nutri|orijen|acana|purina|pro plan|smartheart gold|felix/i;
+export function nextStyle(cfg, st, ai, p) {
+  let list = cfg.styles.slice();
+  if (p) { // prefer the looks that suit this kind of product (only among the styles the owner switched on)
+    const pref = (CAT_STYLES[p.cat] || []).concat(PREMIUM.test(p.brand || '') ? ['luxe'] : []).filter(k => list.includes(k));
+    if (pref.length) list = pref;
+  }
+  if (ai && cfg.aiBg && st.si % 4 === 3) list = ['scene']; // every 4th poster: real product on an AI-made scene
   const s = list[st.si % list.length]; st.si = (st.si + 1) % 1e6; return s;
 }
 
@@ -104,7 +112,7 @@ const FEAT_RULES = [[/dha/i, 'DHA সমৃদ্ধ'], [/omega/i, 'ওমেগ
 export function featsOf(p) {
   const t = [p.name_en, p.desc_en, p.name_bn, p.desc_bn].join(' ');
   const out = []; for (const [re, f] of FEAT_RULES) if (re.test(t) && !out.includes(f)) out.push(f);
-  return out.slice(0, 2);
+  return out.slice(0, 3);
 }
 const tk = n => '৳' + Math.round(+n || 0).toLocaleString('en-IN');
 export function templateCopy(p, S, origin) {
@@ -138,16 +146,22 @@ export async function aiCopy(env, p, S, origin, opts = {}) {
   if (!env.AI) return templateCopy(p, S, origin);
   const use = await getUse(env); if (use.n > AI_DAILY * 0.95) return templateCopy(p, S, origin);
   const off = +p.old > +p.price ? Math.round((1 - p.price / p.old) * 100) : 0;
-  const sys = 'You are the senior Bangla copywriter of Smart Pet Shop BD, a premium pet shop in Mirpur, Dhaka. You write short, warm, premium poster copy in simple, everyday, grammatically correct Bangla (Bengali script) — the style of top pet brand pages in Bangladesh. Rules: never mention prices or taka; never invent health claims, ingredients or facts that are not in the details; never transliterate English product names into odd Bangla words; keep brand and product names in English; no hashtags in head/sub. Reply with JSON only.';
+  const sys = `You are the senior Bangla copywriter of Smart Pet Shop BD, a premium pet shop in Mirpur, Dhaka. You write poster copy exactly like the best Bangladeshi pet shop pages (for example Amarpet and Arogga's pet section):
+- The headline is a warm, emotional two-part hook about the pet and the owner's love, not the product name. Part 1 sets the feeling, part 2 is the highlighted promise. Examples: "আদরের যত্ন|প্রতিটা বাটিতে", "ওর খাবারে,|যত্নের নতুন স্বাদ", "গন্ধমুক্ত ঘর,|পরিষ্কার জীবন", "খেলা মানেই|সুস্থ থাকা".
+- The product line stays in English (brand + product + size), short and clean.
+- Then 2-3 tick-mark benefit points in simple Bangla, each 2-4 words, only from the real product details (protein, coat, digestion, odour control, kitten, adult...).
+- The poster ends with a soft call to action like "অর্ডার করতে ইনবক্স করুন" — never a price.
+- Tone: caring, premium, trustworthy, simple everyday Bangla with correct spelling. No slang, no exaggeration, no English words written in Bangla letters.
+Rules: never mention prices, taka, ৳ or discount amounts; never invent health claims, ingredients or facts that are not in the details; keep brand and product names in English; no hashtags in head/sub. Reply with JSON only.`;
   const examples = ['প্রতিটা বাটিতে ভরপুর পুষ্টি', 'আপনার বিড়ালের প্রিয় স্বাদ', 'আসল টুনার স্বাদ, প্রতিদিন', 'সুস্থ বিড়াল, খুশি পরিবার', 'ঝকঝকে লোমের গোপন রহস্য', 'গন্ধমুক্ত ঘর, পরিষ্কার জীবন', 'খেলার সময় মানেই আনন্দ', 'ছোট্ট সোনার জন্য সেরা যত্ন', 'ভালোবাসার ছোট্ট উপহার', 'প্রিমিয়াম পুষ্টি, প্রতিটা দানায়'];
   const tr = await J(env, 'ai:train', {});
   if (tr.style) examples.unshift(...String(tr.style).split(/\n|\|/).map(x => x.trim()).filter(Boolean).slice(0, 8));
   const user = `${tr.brand ? 'Shop style notes from the owner: ' + String(tr.brand).slice(0, 400) + '\n' : ''}Product: ${pname(p)}\nBrand: ${p.brand || '-'}\nCategory: ${CAT_BN[p.cat] || p.cat}\nSize: ${p.size || '-'}${off ? `\nOffer: ${off}% off right now` : ''}\nDetails: ${String(p.desc_bn || p.desc_en || '').slice(0, 600)}\n${opts.note ? 'Owner note: ' + opts.note + '\n' : ''}
 Good headline examples (match this quality and tone, do not copy blindly): ${examples.join(' | ')}
 Return JSON with keys:
-"head": poster headline in Bangla, 3-6 words, max 30 characters, a catchy hook,
+"head": the two-part Bangla hook joined by "|" (part 1 | highlighted part 2), 3-6 words in total, max 32 characters,
 "sub": one supporting line in Bangla, max 55 characters, based only on the real details,
-"feats": array of exactly 2 very short Bangla benefit phrases (max 16 characters each) taken from the details, e.g. "উচ্চ প্রোটিন", "চকচকে লোম",
+"feats": array of exactly 3 very short Bangla benefit phrases (max 18 characters each) taken from the details, e.g. "উচ্চ প্রোটিন", "চকচকে লোম", "সহজে হজম",
 "tag": button text in Bangla, max 14 characters, e.g. "অর্ডার করুন",
 "body": 2 short lines in Bangla for the Facebook caption about why customers will love it (from the details only, no price).`;
   for (const m of TEXT_MODELS) {
@@ -159,10 +173,10 @@ Return JSON with keys:
       if (!js.head) continue;
       const cut = (s, n) => String(s || '').replace(/["“”]/g, '').trim().slice(0, n);
       const bad = v => !v || /[৳$]|টাকা|\d{3,}/.test(v);
-      const head = cut(js.head, 40), sub = cut(js.sub, 70), tag = cut(js.tag, 18) || 'অর্ডার করুন →';
-      if (bad(head) || !/[\u0980-\u09FF]/.test(head)) continue;
-      let feats = (Array.isArray(js.feats) ? js.feats : []).map(f => cut(f, 20)).filter(f => f && !bad(f)).slice(0, 2);
-      if (feats.length < 2) feats = feats.concat(featsOf(p)).slice(0, 2);
+      const head = cut(js.head, 44), sub = cut(js.sub, 70), tag = cut(js.tag, 18) || 'অর্ডার করুন →';
+      if (bad(head) || !/[\u0980-\u09FF]/.test(head) || head.replace('|', '').length < 6) continue;
+      let feats = (Array.isArray(js.feats) ? js.feats : []).map(f => cut(f, 22)).filter(f => f && !bad(f)).slice(0, 3);
+      if (feats.length < 3) feats = [...new Set(feats.concat(featsOf(p)))].slice(0, 3);
       return { head, sub: bad(sub) ? '' : sub, tag, feats, caption: caption(p, S, origin, head, cut(js.body, 300).replace(/.*(৳|টাকা).*\n?/g, '')), ai: true, model: m };
     } catch (e) { /* try the next model */ }
   }
@@ -237,7 +251,7 @@ export async function buildJob(env, request, cfg, st, { pid, style } = {}) {
   trackStock(st, all);
   const p = pid ? all.find(x => x.id === pid) : queue(cfg, st, all)[0];
   if (!p) return null;
-  const st2 = style || nextStyle(cfg, st, !!env.AI);
+  const st2 = style || nextStyle(cfg, st, !!env.AI, p);
   const copy = cfg.aiText ? await aiCopy(env, p, S || {}, pub) : templateCopy(p, S || {}, pub);
   let bg = '';
   if (st2 === 'scene') { try { const b = await aiBackground(env, p); if (b) bg = '/' + await saveImage(env, b, 'aibg'); } catch (e) {} }

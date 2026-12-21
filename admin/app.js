@@ -345,8 +345,17 @@ function newOrderModal() {
 /* ================= VIEWS ================= */
 const VIEWS = {}, MOUNT = {};
 
+const DASH = 'spsb_dash';
 VIEWS.dashboard = async () => {
-  const [st] = await Promise.all([api('stats?days=14').catch(() => ({ days: [] })), loadOrders(), store.get('activity', []).then(a => ST.activity = a), store.get('chats', []).then(c => ST.chats = c)]);
+  // show the last known numbers at once, then refresh quietly in the background
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(DASH) || 'null'); } catch (e) {}
+  const load = Promise.all([api('stats?days=14').catch(() => ({ days: [] })), loadOrders(), store.get('activity', []).then(a => ST.activity = a), store.get('chats', []).then(c => ST.chats = c)])
+    .then(([s]) => { const pack = JSON.stringify({ st: s, orders: ST.orders, activity: ST.activity, chats: ST.chats }); const same = cached && cached.raw === pack; try { localStorage.setItem(DASH, JSON.stringify({ raw: pack })); } catch (e) {} return { s, same }; });
+  let st;
+  if (cached && cached.raw && !ST.dashLive) {
+    const c = JSON.parse(cached.raw); st = c.st; ST.orders = c.orders || []; ST.activity = c.activity || []; ST.chats = c.chats || [];
+    load.then(({ same }) => { if (same || ST.cur !== 'dashboard') return; ST.dashLive = true; Promise.resolve(VIEWS.dashboard()).then(html => { ST.dashLive = false; if (ST.cur !== 'dashboard') return; const v = $('#view'); v.innerHTML = '<div class="page">' + html + '</div>'; countUp(v); MOUNT.dashboard(v); }).catch(() => { ST.dashLive = false; }); }).catch(() => {});
+  } else st = (await load).s;
   const td = ST.orders.filter(o => isToday(o.t)), d = st.days || [], t = d[d.length - 1] || {}, y = d[d.length - 2] || {};
   const delta = (a, b) => { if (!b) return a ? '<span class="delta">নতুন</span>' : ''; const p = Math.round((a - b) / b * 100); return `<span class="delta ${p < 0 ? 'down' : ''}">${p >= 0 ? '▲' : '▼'}${Math.abs(p)}%</span>`; };
   const cnt = s => ST.orders.filter(o => o.status === s).length;
@@ -867,6 +876,7 @@ MOUNT.settings = () => {
 };
 function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('spsb_theme', t); $('meta[name=theme-color]').content = t === 'light' ? '#fff6f2' : '#0c0716'; }
 $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+{ const lb = $('#langBtn'), en = (window.SPSB_LANG || 'en') === 'en'; if (lb) { lb.innerHTML = en ? '<b>বাং</b>' : '<b>EN</b>'; lb.title = en ? 'বাংলায় দেখুন' : 'Show in English'; lb.onclick = () => { localStorage.setItem('spsb_lang', en ? 'bn' : 'en'); location.reload(); }; } }
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 function installApp() { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else modal(`<h3>📲 অ্যাপ হিসেবে রাখুন</h3><p style="margin:10px 0">অ্যান্ড্রয়েড: Chrome-এ উপরের ⋮ মেনু → <b>Install app</b> বা <b>Add to Home screen</b>।<br>আইফোন: Safari-তে শেয়ার → <b>Add to Home Screen</b>।<br><br>আলাদা APK ফাইলও আছে, Claude লিংক দিয়েছে।</p><button class="btn primary" data-close>ঠিক আছে</button>`); }
@@ -967,7 +977,7 @@ async function logout() { await fetch('/api/logout', { method: 'POST' }); if (wi
 let polling;
 async function start() {
   $('#login').classList.add('hidden');
-  await loadSite();
+  if (ST.siteP) { await ST.siteP; ST.siteP = null; } else await loadSite();
   buildNav(); $('#app').classList.remove('hidden');
   if (needLock()) showLock();
   go(location.hash.slice(1) || 'dashboard');
@@ -976,8 +986,9 @@ async function start() {
 (async function boot() {
   setTheme(localStorage.getItem('spsb_theme') || 'dark');
   if (localStorage.getItem('spsb_calm') === '1') document.body.classList.add('calm');
-  ST.cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
-  const me = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const site = loadSite(); ST.siteP = site; // all three at the same time, not one after another
+  const [cfg, me] = await Promise.all([fetch('/api/config').then(r => r.json()).catch(() => ({})), fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null)]);
+  ST.cfg = cfg;
   if (me && me.ok) { ST.user = me.user; start(); } else showLogin();
 })();
 window.SPSB = { ST, api, store, saveSite, toast, modal, closeModal, busy, esc, money, pname, imgUrl, resizeImage, slug, go, SITE };

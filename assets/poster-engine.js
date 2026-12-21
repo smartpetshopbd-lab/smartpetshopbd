@@ -59,6 +59,23 @@
   const BGR_VER = '1.7.0';
   let libP = null;
   const aiLib = () => libP = libP || import(`https://cdn.jsdelivr.net/npm/@imgly/background-removal@${BGR_VER}/+esm`);
+  // the model runs in a background thread (assets/cut-worker.js) so the page stays responsive; main thread is the fallback
+  let worker = null, wid = 0, wFail = false; const waiting = new Map();
+  function viaWorker(blob) {
+    if (wFail || typeof Worker === 'undefined') return Promise.reject(new Error('no worker'));
+    if (!worker) {
+      try { worker = new Worker('/assets/cut-worker.js?v=1', { type: 'module' }); } catch (e) { wFail = true; return Promise.reject(e); }
+      worker.onmessage = e => { const m = e.data || {}; const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); m.error ? w.rej(new Error(m.error)) : w.res(m.blob); };
+      worker.onerror = e => { wFail = true; waiting.forEach(w => w.rej(new Error('worker failed: ' + (e.message || 'error')))); waiting.clear(); worker = null; };
+    }
+    const id = ++wid;
+    return new Promise((res, rej) => {
+      waiting.set(id, { res, rej }); worker.postMessage({ id, blob });
+      setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); rej(new Error('cut-out timed out')); } }, 150000);
+    });
+  }
+  const OPT = { model: 'isnet_fp16', output: { format: 'image/png', quality: 1 }, publicPath: `https://staticimgly.com/@imgly/background-removal-data/${BGR_VER}/dist/` };
+  const removeBg = async blob => { try { return await viaWorker(blob); } catch (e) { console.warn('cut-out worker unavailable, using the page', e.message); return (await aiLib()).removeBackground(blob, OPT); } };
   function toCanvas(img, max) {
     const k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
@@ -95,13 +112,9 @@
     x.putImageData(id, 0, 0); return c;
   }
   async function aiCut(img) {
-    const lib = await aiLib();
     const src = toCanvas(img, 1200);
     const blob = await new Promise(r => src.toBlob(r, 'image/png'));
-    const out = await lib.removeBackground(blob, {
-      model: 'isnet_fp16', output: { format: 'image/png', quality: 1 },
-      publicPath: `https://staticimgly.com/@imgly/background-removal-data/${BGR_VER}/dist/`,
-    });
+    const out = await removeBg(blob);
     const bmp = await createImageBitmap(out);
     const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
     const t = trim(cleanAlpha(c));
@@ -148,13 +161,13 @@
     const key = (p.cut || '') + '|' + (p.image || '');
     if (cutCache.has(key)) return cutCache.get(key);
     const job = (async () => {
-      if (p.cut) { const ci = await loadImg(p.cut); if (ci) { const t = trim(toCanvas(ci, 1400)); if (t) return { c: sharpen(t, 0.18), cut: true }; } }
+      if (p.cut) { const ci = await loadImg(p.cut); if (ci) { const t = trim(toCanvas(ci, 1400)); if (t) return { c: sharpen(t, 0.18), cut: true, how: 'saved' }; } }
       const img = await loadImg(p.image); if (!img) return null;
       if (opt.ai !== false && PE.aiCut !== false) {
-        try { const t = await aiCut(img); return { c: sharpen(t), cut: true, fresh: t.toDataURL('image/png') }; } catch (e) { console.warn('AI cut-out failed, using fallback', e); }
+        try { const t = await aiCut(img); return { c: sharpen(t), cut: true, how: 'ai', fresh: t.toDataURL('image/png') }; } catch (e) { console.warn('AI cut-out failed, using fallback', e); }
       }
-      const f = floodCut(img); if (f) return { c: sharpen(f), cut: true };
-      return { c: sharpen(toCanvas(img, 1100), 0.25), cut: false };
+      const f = floodCut(img); if (f) return { c: sharpen(f), cut: true, how: 'plain-bg' };
+      return { c: sharpen(toCanvas(img, 1100), 0.25), cut: false, how: 'card' };
     })();
     cutCache.set(key, job);
     const r = await job; if (!r) cutCache.delete(key); return r;
@@ -518,6 +531,7 @@
     await PAINT[style](x, W, H, j, art);
     canvas.dataset.style = style;
     canvas._freshCut = art && art.fresh ? art.fresh : null;
+    canvas.dataset.cut = (art && art.how) || 'none';
     return canvas;
   }
   const PE = window.PosterEngine = { SIZES, STYLES, ALIAS, render, loadImg, fonts, productArt, aiCut: true };

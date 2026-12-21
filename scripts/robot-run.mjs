@@ -24,9 +24,12 @@ try {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage();
+  page.on('console', m => { if (/cut|worker|fail|error/i.test(m.text())) console.log('page:', m.text()); });
+  page.setDefaultTimeout(240000);
   await page.goto(SITE + '/assets/poster-render.html', { waitUntil: 'networkidle' });
   image = await page.evaluate(job => window.renderJob(job), plan.job);
   cut = await page.evaluate(() => window.lastCut);
+  console.log('product cut-out:', await page.evaluate(() => window.lastHow), cut ? '(new AI cut-out sent back to be saved)' : '');
   await browser.close();
 } catch (e) { error = String(e.message || e); console.error(e); }
 const res = await call('POST', { jobId: plan.job.jobId, image, cut, error });

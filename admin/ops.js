@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '2.2';
+  const WEB_BUILD = '2.3';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
   const tFmt = t => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -108,9 +108,13 @@
       <div class="grid g2" style="margin-top:10px"><img src="${url}" style="width:100%;border-radius:16px" alt="">
       <div><label>ফেসবুক ক্যাপশন (বদলাতে পারেন)</label><textarea id="pbCap" style="min-height:260px">${esc(job.caption || '')}</textarea>
       <div class="setrow"><div class="grow"><b>🌐 ওয়েবসাইটে দেখাবে</b><small>হোমপেজের "আজকের স্পেশাল" অংশে</small></div>${sw('pbSite', true)}</div>
-      <div class="setrow"><div class="grow"><b>📘 ফেসবুক পেজে পোস্ট</b><small>${fbOn ? 'পেজ: ' + esc(R.fb.name) : 'পেজ এখনো সংযুক্ত নয় (রোবট সেকশন থেকে করুন)'}</small></div>${sw('pbFb', fbOn, fbOn ? '' : 'disabled')}</div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="pbGo">🚀 এখনই প্রকাশ করুন</button><a class="btn" download="smartpetshop-${esc(job.p.id || 'poster')}.jpg" href="${url}">⬇️ ডাউনলোড</a><button class="btn" id="pbCopy">📋 ক্যাপশন কপি</button></div></div></div>`, el => {
+      <div class="setrow"><div class="grow"><b>📘 ফেসবুক পেজে অটো পোস্ট</b><small>${fbOn ? 'পেজ: ' + esc(R.fb.name) + ' · চাপলেই পেজে চলে যাবে' : 'পেজ এখনো জোড়া হয়নি · <a href="#" data-go="robot" data-close style="text-decoration:underline">এখানে জোড়া লাগান</a>'}</small></div>${sw('pbFb', fbOn, fbOn ? '' : 'disabled')}</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="pbGo">${fbOn ? '📘 ফেসবুক + ওয়েবসাইটে পোস্ট' : '🚀 এখনই প্রকাশ করুন'}</button><button class="btn" id="pbShare" title="ফোনের Facebook অ্যাপ দিয়ে শেয়ার">📤 শেয়ার</button><a class="btn" download="smartpetshop-${esc(job.p.id || 'poster')}.jpg" href="${url}">⬇️ ডাউনলোড</a><button class="btn" id="pbCopy">📋 ক্যাপশন কপি</button></div></div></div>`, el => {
       $('#pbCopy', el).onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('#pbCap').value); toast('📋 কপি হয়েছে'); };
+      $('#pbShare', el).onclick = async () => { // phone share sheet (Facebook / Pages app); the caption is copied to paste
+        try { const b = await (await fetch(url)).blob(), f = new File([b], 'smartpetshop-' + (job.p.id || 'poster') + '.jpg', { type: 'image/jpeg' }); navigator.clipboard && navigator.clipboard.writeText($('#pbCap').value).catch(() => {});
+          if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: $('#pbCap').value }); } else toast('এই ডিভাইসে শেয়ার নেই, ডাউনলোড করুন'); } catch (e) {}
+      };
       $('#pbGo', el).onclick = async e => {
         const site = $('#pbSite').checked, fb = $('#pbFb').checked; if (!site && !fb) return toast('অন্তত একটা জায়গা বেছে নিন');
         busy(e.target, true);
@@ -177,13 +181,16 @@
         </details>
       </div>
     </div>
+    <div class="card"><h3>✂️ প্রোডাক্টের ব্যাকগ্রাউন্ড আগে থেকে কেটে রাখুন <span class="r">${Object.keys(R.cuts || {}).length}টা তৈরি</span></h3>
+      <p class="muted small">রোবট পোস্টার বানানোর আগে এখানে একবার চাপুন। AI প্রতিটা প্রোডাক্টের ছবির ব্যাকগ্রাউন্ড পরিষ্কারভাবে কেটে সেভ করবে, তারপর রোবট সবসময় সেই পরিষ্কার ছবিই ব্যবহার করবে।</p>
+      <div class="row" style="margin-top:10px"><select id="rbCutN" style="width:auto"><option>10</option><option>25</option><option selected>50</option><option>120</option></select><button class="btn vio" id="rbCut">✂️ কাটআউট বানাও</button></div><p class="small" id="rbCutLog" style="margin-top:8px"></p></div>
     <div class="card"><h3>📦 স্টকে থাকা প্রোডাক্ট · অটো লিংক <span class="r">উপরেরটা আগে পোস্ট হবে · চাপ দিলে অপশন</span></h3>
       <p class="muted small" style="margin-bottom:10px">ওয়েবসাইটে যে প্রোডাক্ট স্টকে থাকে সেগুলো নিজে এখানে চলে আসে। নতুন করে স্টকে এলে "নতুন" দাগ পায় আর আগে পোস্ট হয়।</p>
       <div class="qgrid">${q.slice(0, 120).map(({ p, s }) => `<div class="qcard ${s < 0 ? 'ex' : ''}" data-qp="${esc(p.id)}"><img loading="lazy" src="${esc(imgUrl(p.image))}" alt="">${c.pin.includes(p.id) ? '<span class="flag" style="background:var(--gold);color:#000">📌 পরেরটা</span>' : s < 0 ? '<span class="flag" style="background:#64748b">বাদ</span>' : R.fresh[p.id] && (R.last[p.id] || 0) < R.fresh[p.id] ? '<span class="flag">✨ নতুন স্টক</span>' : ''}<b>${esc(pname(p))}</b><small class="muted">${money(p.price)} · ${DAYS_AGO(R.last[p.id])}</small></div>`).join('') || empty('📦', 'স্টকে কোনো প্রোডাক্ট নেই')}</div></div>
     <div class="card"><h3>🖼️ রোবটের পোস্টগুলো <span class="r">${R.posts.length}টা</span></h3>
       <div class="posts">${R.posts.map(p => `<div class="post"><a href="../${esc(p.img)}" target="_blank"><img loading="lazy" src="../${esc(p.img)}" alt=""></a><div class="pb"><b>${esc(p.name || p.head)}</b><small class="muted" style="display:block">${tFmt(p.t)} · ${p.by === 'robot' ? '🦾 রোবট' : '👤 ' + esc(String(p.by).split('@')[0])}</small>
         <div>${p.site ? `<span class="tag ${p.hidden ? '' : 't-delivered'}">${p.hidden ? 'সাইটে লুকানো' : '🌐 সাইটে'}</span> ` : ''}${p.fb ? (p.fb.ok ? `<a class="tag t-delivered" target="_blank" href="https://facebook.com/${esc(p.fb.id)}">📘 FB ✓</a>` : `<span class="tag t-rejected" title="${esc(p.fb.err)}">📘 FB ✗</span>`) : ''}</div>
-        <div class="row"><button class="btn sm" data-pcap="${esc(p.id)}">📋</button>${p.site ? `<button class="btn sm" data-phide="${esc(p.id)}">${p.hidden ? '👁️' : '🙈'}</button>` : ''}<button class="btn sm" data-pdel="${esc(p.id)}">🗑️</button></div></div></div>`).join('') || empty('🖼️', 'এখনো কোনো পোস্টার নেই। "এখনই একটা পোস্ট বানাও" চাপুন।')}</div></div>`;
+        <div class="row">${!(p.fb && p.fb.ok) ? `<button class="btn sm primary" data-pfb="${esc(p.id)}" title="ফেসবুক পেজে পোস্ট">📘 FB-তে পোস্ট</button>` : ''}<button class="btn sm" data-pcap="${esc(p.id)}">📋</button>${p.site ? `<button class="btn sm" data-phide="${esc(p.id)}">${p.hidden ? '👁️' : '🙈'}</button>` : ''}<button class="btn sm" data-pdel="${esc(p.id)}">🗑️</button></div></div></div>`).join('') || empty('🖼️', 'এখনো কোনো পোস্টার নেই। "এখনই একটা পোস্ট বানাও" চাপুন।')}</div></div>`;
   };
   MOUNT.robot = v => {
     const R = ST.robot, c = R.cfg;
@@ -202,6 +209,20 @@
           styles: $$('#rbStyles .chip.on', v).map(b => b.dataset.st) }, 'রোবটের সেটিং আপডেট');
         toast('✅ সেভ হয়েছে'); go('robot');
       } catch (er) { toast('❌ ' + er.message); busy(e.target, false); }
+    };
+    const pc = $('#rbCut', v); if (pc) pc.onclick = async e => {
+      R.cuts = R.cuts || {}; const n = +$('#rbCutN', v).value, todo = robotQueue(R).filter(x => x.s >= 0 && !(R.cuts[x.p.id] && R.cuts[x.p.id].src === x.p.image)).slice(0, n).map(x => x.p);
+      if (!todo.length) return toast('✅ সব প্রোডাক্টের কাটআউট তৈরি আছে');
+      busy(e.target, true); const out = $('#rbCutLog', v); let ok = 0;
+      for (let i = 0; i < todo.length; i++) {
+        const p = todo[i]; out.textContent = `✂️ ${i + 1}/${todo.length}: ${pname(p)}…`;
+        try {
+          const art = await PE().productArt({ image: imgUrl(p.image).replace(/^\.\.\//, '/') });
+          if (art && art.how === 'ai') { const png = art.fresh || art.c.toDataURL('image/png'); const j = await api('ai', { body: { action: 'cut', pid: p.id, png } }); R.cuts[p.id] = j.cut; ok++; }
+        } catch (er) { console.warn(er); }
+        await new Promise(res => setTimeout(res, 50));
+      }
+      out.textContent = `✅ ${ok}টা প্রোডাক্টের পরিষ্কার কাটআউট তৈরি, রোবট এখন এগুলো সরাসরি ব্যবহার করবে`; busy(e.target, false);
     };
     const postNow = async (btn, pid) => {
       busy(btn, true);
@@ -231,6 +252,7 @@
           $('#qAi', el).onclick = () => { closeModal(); go('assistant', p.id); };
         });
       }
+      const pf = e.target.closest('[data-pfb]'); if (pf) { if (!R.fb.connected) { toast('📘 আগে উপরে "ফেসবুক পেজ সংযোগ" অংশে পেজ জোড়া লাগান', 4500); return; } busy(pf, true); api('robot', { body: { action: 'fbpost', id: pf.dataset.pfb } }).then(j => { toast(j.fb.ok ? '✅ ফেসবুকে পোস্ট হয়েছে' : '⚠️ ফেসবুকে হয়নি: ' + j.fb.err, 4500); go('robot'); }).catch(er => { toast('❌ ' + er.message, 4500); busy(pf, false); }); return; }
       const cp = e.target.closest('[data-pcap]'); if (cp) { const p = R.posts.find(x => x.id === cp.dataset.pcap); navigator.clipboard && navigator.clipboard.writeText(p.caption || ''); return toast('📋 ক্যাপশন কপি হয়েছে'); }
       const h = e.target.closest('[data-phide]'); if (h) { await api('robot', { body: { action: 'hide', id: h.dataset.phide } }); return go('robot'); }
       const d = e.target.closest('[data-pdel]'); if (d) { if (!confirm('পোস্টারটা তালিকা আর ওয়েবসাইট থেকে মুছবেন? (ফেসবুক থেকে মুছতে হবে ফেসবুকে গিয়ে)')) return; await api('robot', { body: { action: 'del', id: d.dataset.pdel } }); return go('robot'); }

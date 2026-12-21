@@ -2,16 +2,16 @@
 // GET  -> settings, today's slots, recent posters, Facebook + AI status.
 // POST {action: 'save'|'plan'|'publish'|'fb'|'fbtest'|'fbclear'|'hide'|'del'|'skip', ...}
 import { json, getAdmin, denied, canWrite, logActivity } from '../_util.js';
-import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, slotsOf, nextSlot, buildJob, publish, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
+import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, getCuts, fbPost, slotsOf, nextSlot, buildJob, publish, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
   if (!env.DATA) return json({ ok: false, error: 'KV binding DATA not set' }, 500);
-  const [cfg, st, posts, fb, use] = await Promise.all([getCfg(env), getState(env), getPosts(env), getFb(env), getUse(env)]);
+  const [cfg, st, posts, fb, use, cuts] = await Promise.all([getCfg(env), getState(env), getPosts(env), getFb(env), getUse(env), getCuts(env)]);
   const products = await siteData(env, request, 'products.json');
   trackStock(st, Array.isArray(products) ? products : []); await saveState(env, st);
   return json({ ok: true, cfg, slots: slotsOf(cfg), done: st.done, next: nextSlot(cfg, st), claim: st.claim ? { slot: st.claim.slot, t: st.claim.t } : null,
-    last: st.last, fresh: st.fresh, posts: posts.slice(0, 60),
+    last: st.last, fresh: st.fresh, posts: posts.slice(0, 60), cuts,
     fb: fb ? { connected: true, page: fb.page, name: fb.name, t: fb.t } : { connected: false },
     ai: { on: !!env.AI, used: use.n, text: use.text || 0, img: use.img || 0, limit: AI_DAILY } });
 }
@@ -68,6 +68,14 @@ export async function onRequestPost({ request, env }) {
     if (A === 'fbclear') {
       if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক' }, 403);
       await env.DATA.delete('sys:fb'); await logActivity(env, u.email, 'Facebook পেজের সংযোগ মুছে ফেলা হলো', 'robot'); return json({ ok: true });
+    }
+    if (A === 'fbpost') { // send an already made poster to the Facebook page
+      need('posts'); const posts = await getPosts(env), p = posts.find(x => x.id === b.id);
+      if (!p) return json({ ok: false, error: 'পোস্টারটা পাওয়া যায়নি' }, 404);
+      p.fb = await fbPost(env, origin + '/' + p.img, p.caption);
+      if (!p.fb) return json({ ok: false, error: 'ফেসবুক পেজ এখনো জোড়া হয়নি' }, 400);
+      await savePosts(env, posts); await logActivity(env, u.email, 'পোস্টার ফেসবুকে: ' + (p.name || p.head) + (p.fb.ok ? ' ✓' : ' ✗'), 'robot');
+      return json({ ok: true, fb: p.fb });
     }
     if (A === 'hide' || A === 'del') {
       need('posts'); let posts = await getPosts(env);
