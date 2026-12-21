@@ -1,4 +1,4 @@
-# Facebook check: shows whether the shop's Facebook page connection can post (page, token permissions, last posts' results).
+# Shop check: tests that the shop can save data (orders), and whether the shop's Facebook page connection can post (page, token permissions, last posts' results).
 # Read-only, never posts and never prints the token. Run by hand from the Actions tab.
 name: Facebook check
 on:
