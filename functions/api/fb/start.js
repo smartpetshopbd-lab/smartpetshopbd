@@ -6,7 +6,7 @@ import { APP_ID, REDIRECT, SCOPES } from '../_fb.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();
-  if (u.role !== 'owner') return json({ ok: false, error: 'শুধু মালিক পেজ সংযুক্ত করতে পারবেন' }, 403);
+  if (!['owner', 'manager'].includes(u.role)) return json({ ok: false, error: 'শুধু মালিক বা ম্যানেজার পেজ সংযুক্ত করতে পারবেন' }, 403);
   if (!env.FB_APP_SECRET) return json({ ok: false, error: 'এক-চাপে সংযোগ এখনো চালু হয়নি (FB_APP_SECRET বসানো বাকি)। Claude-কে বলুন।' }, 400);
   const state = crypto.randomUUID().replace(/-/g, '');
   await env.DATA.put('fbstate:' + state, JSON.stringify({ email: u.email, t: Date.now() }), { expirationTtl: 1200 });
