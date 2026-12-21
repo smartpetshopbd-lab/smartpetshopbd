@@ -250,24 +250,42 @@ async function markFb(env, bad) {
   if (!bad && !fb.bad) return;
   await env.DATA.put('sys:fb', JSON.stringify({ ...fb, bad: bad || null }));
 }
-export async function fbPost(env, imageUrl, message) {
+// Facebook error codes -> plain Bengali help shown in the admin
+function fbHelp(j, status) {
+  const e = (j && j.error) || {}, msg = e.message || ('HTTP ' + status);
+  if (e.code === 190 || e.code === 102) return 'ফেসবুক সংযোগের মেয়াদ শেষ বা বাতিল হয়েছে। রোবট পেজে "ফেসবুক এক চাপে সংযুক্ত করুন" আবার চাপুন। (' + msg + ')';
+  if (e.code === 10 || e.code === 200 || (e.code >= 200 && e.code < 300)) return 'পেজে পোস্ট করার অনুমতি নেই। রোবট পেজে "ফেসবুক এক চাপে সংযুক্ত করুন" চেপে সব অনুমতিতে টিক দিন। (' + msg + ')';
+  if (e.code === 368 || e.code === 32 || e.code === 4 || e.code === 17) return 'ফেসবুক কিছুক্ষণের জন্য পোস্ট আটকে রেখেছে, একটু পরে আবার চেষ্টা করুন। (' + msg + ')';
+  return msg;
+}
+// Posts a photo to the page. The JPEG bytes are uploaded directly (Facebook does not have to download it from the site,
+// which can fail); the public link is only a fallback.
+export async function fbPost(env, imageUrl, message, bytes) {
   const fb = await getFb(env); if (!fb || !fb.token) return { ok: false, err: 'Facebook পেজ সংযুক্ত নেই' };
-  const body = new URLSearchParams({ url: imageUrl, message, access_token: fb.token });
-  try {
-    const r = await fetch(`${GRAPH}/${fb.page}/photos`, { method: 'POST', body });
-    const j = await r.json();
-    if (j.id || j.post_id) { await markFb(env, null); return { ok: true, id: j.post_id || j.id }; }
-    const err = (j.error && j.error.message) || 'HTTP ' + r.status;
-    // 190 = the token no longer works (password changed, app removed…): show it in the admin
-    if (j.error && (j.error.code === 190 || j.error.code === 102)) await markFb(env, { t: Date.now(), err });
-    return { ok: false, err };
-  } catch (e) { return { ok: false, err: String(e.message || e) }; }
+  if (!bytes) { try { const m = String(imageUrl).match(/\/(images\/u\/[^?#]+)/); if (m) bytes = await env.DATA.get('img:' + m[1], 'arrayBuffer'); } catch (e) {} }
+  const tries = [];
+  if (bytes) tries.push(() => { const f = new FormData(); f.append('source', new Blob([bytes], { type: 'image/jpeg' }), 'poster.jpg'); f.append('message', message || ''); f.append('published', 'true'); f.append('access_token', fb.token); return f; });
+  tries.push(() => new URLSearchParams({ url: imageUrl, message: message || '', published: 'true', access_token: fb.token }));
+  let last = { ok: false, err: 'ফেসবুকে পাঠানো যায়নি' };
+  for (const mk of tries) {
+    try {
+      const r = await fetch(`${GRAPH}/${fb.page}/photos`, { method: 'POST', body: mk() });
+      const j = await r.json().catch(() => ({}));
+      if (j.id || j.post_id) { await markFb(env, null); return { ok: true, id: j.post_id || j.id }; }
+      const err = fbHelp(j, r.status);
+      // 190 = the token no longer works (password changed, app removed…), 200 = permission missing: show it in the admin
+      if (j.error && [190, 102, 10, 200].includes(j.error.code)) { await markFb(env, { t: Date.now(), err }); return { ok: false, err, code: j.error.code }; }
+      last = { ok: false, err, code: j.error && j.error.code };
+    } catch (e) { last = { ok: false, err: String(e.message || e) }; }
+  }
+  return last;
 }
 export async function publish(env, origin, o) {
   const path = await saveImage(env, o.b64, o.by === 'robot' ? 'robot' : 'poster');
+  let bytes = null; try { bytes = Uint8Array.from(atob(o.b64), c => c.charCodeAt(0)); } catch (e) {}
   const post = { id: 'rp' + Date.now().toString(36), t: Date.now(), img: path, pid: o.pid || '', name: o.name || '', price: o.price || 0, head: o.head || '', style: o.style || '',
     caption: String(o.caption || '').slice(0, 3000), by: o.by || 'admin', site: o.site !== false, fb: null };
-  if (o.fb !== false) post.fb = await fbPost(env, origin + '/' + path, post.caption);
+  if (o.fb !== false) post.fb = await fbPost(env, origin + '/' + path, post.caption, bytes);
   const posts = await getPosts(env); posts.unshift(post); await savePosts(env, posts);
   await logActivity(env, o.by === 'robot' ? 'রোবট' : o.by, `পোস্টার প্রকাশ: ${post.name || post.head}${post.site ? ' · ওয়েবসাইট' : ''}${post.fb ? (post.fb.ok ? ' · Facebook ✓' : ' · Facebook ✗ ' + post.fb.err) : ''}`, 'robot');
   return post;

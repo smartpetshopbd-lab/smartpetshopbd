@@ -2,7 +2,7 @@
 // GET  -> settings, today's slots, recent posters, Facebook + AI status.
 // POST {action: 'save'|'plan'|'publish'|'fb'|'fbtest'|'fbclear'|'hide'|'del'|'skip', ...}
 import { json, getAdmin, denied, canWrite, logActivity } from '../_util.js';
-import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, tokenInfo, longUserToken, slotsOf, nextSlot, buildJob, publish, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
+import { getCfg, saveCfg, getState, saveState, getPosts, savePosts, getFb, getUse, tokenInfo, longUserToken, slotsOf, nextSlot, buildJob, publish, fbPost, trackStock, siteData, GRAPH, AI_DAILY } from '../_robot.js';
 
 export async function onRequestGet({ request, env }) {
   const u = await getAdmin(env, request); if (!u) return denied();

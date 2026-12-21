@@ -1,13 +1,14 @@
 # Product cut-outs: removes the background of every in-stock product photo once (rembg / BiRefNet, much cleaner
 # than the in-browser model) and keeps the PNG in the shop, so the robot and the admin AI studio draw clean posters.
-# Runs after the product list changes, every night, or by hand. No secrets (GitHub OIDC).
+# Runs every 2 hours (so a product added in the admin gets its cut-out soon), after a push to products.json, or by hand.
+# When nothing needs cutting it stops after a few seconds. No secrets (GitHub OIDC).
 name: Product cut-outs
 on:
   push:
     branches: [main]
     paths: ['data/products.json', 'scripts/cut.py', '.github/workflows/cutouts.yml']
   schedule:
-    - cron: '17 20 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,10 +19,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
+      - name: Anything new to cut?
+        id: todo
+        run: |
+          TOK=$(curl -s -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=spsb-robot" | jq -r .value)
+          N=$(curl -s -H "Authorization: Bearer $TOK" -H 'user-agent: spsb-robot' https://smartpetshopbd.pages.dev/api/robot/cuts | jq '.todo | length' || echo 1)
+          echo "$N products need a cut-out"; echo "n=${N:-1}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.todo.outputs.n != '0'
       - uses: actions/setup-python@v5
+        if: steps.todo.outputs.n != '0'
         with: { python-version: '3.12' }
       - name: Background-removal model cache
+        if: steps.todo.outputs.n != '0'
         uses: actions/cache@v4
         with:
           path: |
@@ -29,5 +39,7 @@ jobs:
             ~/.u2net
           key: rembg-birefnet-lite-v1
       - run: pip install -q "rembg[cpu]" pillow
+        if: steps.todo.outputs.n != '0'
       - name: Cut out products that need it
+        if: steps.todo.outputs.n != '0'
         run: python3 scripts/cut.py --shop --max 600
