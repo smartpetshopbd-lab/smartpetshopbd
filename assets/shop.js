@@ -7,7 +7,7 @@
 const GEO = { d: [], ready: false };
 const ZN = { city: 'ঢাকা সিটি', sub: 'ঢাকা জেলার উপজেলা', out: 'ঢাকার বাইরে' };
 const ZN_EN = { city: 'Dhaka city', sub: 'Dhaka sub-area', out: 'Outside Dhaka' };
-// Same rates as the MeowNest site (Dec 2026): ≤0.5kg h, ≤1kg k1, +x per kg after 1kg; parcel weight = 0.2kg packing + items. Admin can override in settings.ship.
+// Steadfast-style rates (Dec 2026): ≤0.5kg h, ≤1kg k1, +x per kg after 1kg; parcel weight = 0.2kg packing + items. Admin can override in settings.ship.
 const SHIP_DEF = { city: { h: 70, k1: 70, x: 20, eta: '১-২ দিন' }, sub: { h: 90, k1: 90, x: 20, eta: '২-৩ দিন' }, out: { h: 110, k1: 130, x: 20, eta: '২-৪ দিন' } };
 const shipCfg = z => Object.assign({}, SHIP_DEF[z] || SHIP_DEF.out, (S.ship && S.ship[z]) || {});
 function pWeight(p) {
