@@ -30,8 +30,8 @@ const store = {
   async set(k, v, log) { return api('store', { body: { k, v, log } }); }
 };
 async function loadSite() {
-  const nc = '?nc=' + Date.now();
-  const [p, s, r] = await Promise.all(['products', 'settings', 'reviews'].map(f => fetch('../data/' + f + '.json' + nc).then(x => x.json()).catch(() => null)));
+  // revalidate with the server (304 when unchanged) instead of downloading everything again each time
+  const [p, s, r] = await Promise.all(['products', 'settings', 'reviews'].map(f => fetch('../data/' + f + '.json', { cache: 'no-cache' }).then(x => x.json()).catch(() => null)));
   ST.products = p || []; ST.settings = s || {}; ST.reviews = r || [];
 }
 async function saveSite(which, note, images = []) {
@@ -164,9 +164,10 @@ function go(id, arg) {
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
   $('#pageTitle').textContent = SEC[id].t; $('#pageSub').textContent = SEC[id].sub; drawSecBar(id);
   const hero = `<div class="phero" style="--tg:${SEC[id].grad}"><div class="ic">${SEC[id].ic}</div><div class="grow"><small>${GRP_IC[SEC[id].g] || ''} ${SEC[id].g}</small><h1>${SEC[id].t}</h1><p>${SEC[id].sub}</p></div></div>`;
-  const v = $('#view'); v.innerHTML = '<div class="grid g3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+  const v = $('#view'), snap = id === 'dashboard' && localStorage.getItem('spsb_dash_' + (window.SPSB_LANG || 'bn'));
+  v.innerHTML = snap ? `<div class="page">${snap}</div>` : '<div class="grid g3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  Promise.resolve(VIEWS[id](arg)).then(html => { if (ST.cur !== id) return; if (typeof html === 'string') { v.innerHTML = `<div class="page">${id === 'dashboard' ? '' : hero}${html}</div>`; } countUp(v); (MOUNT[id] || (() => {}))(v, arg); })
+  Promise.resolve(id === 'dashboard' ? VIEWS[id](arg) : (ST.siteP || Promise.resolve()).then(() => VIEWS[id](arg))).then(html => { if (ST.cur !== id) return; if (typeof html === 'string') { v.innerHTML = `<div class="page">${id === 'dashboard' ? '' : hero}${html}</div>`; if (id === 'dashboard') try { localStorage.setItem('spsb_dash_' + (window.SPSB_LANG || 'bn'), html.replace(/data-count="(\d+)" data-pre="([^"]*)">[^<]*</g, (m, n, pre) => `data-count="${n}" data-pre="${pre}">${pre}${(+n).toLocaleString('en-IN')}<`)); } catch (e) {} } countUp(v); (MOUNT[id] || (() => {}))(v, arg); })
     .catch(e => { v.innerHTML = `<div class="card">${empty('😿', 'লোড করা গেল না: ' + esc(e.message))}</div>`; });
 }
 document.addEventListener('click', e => {
@@ -346,7 +347,7 @@ function newOrderModal() {
 const VIEWS = {}, MOUNT = {};
 
 VIEWS.dashboard = async () => {
-  const [st] = await Promise.all([api('stats?days=14').catch(() => ({ days: [] })), loadOrders(), store.get('activity', []).then(a => ST.activity = a), store.get('chats', []).then(c => ST.chats = c)]);
+  const [st] = await Promise.all([api('stats?days=14').catch(() => ({ days: [] })), loadOrders(), ST.siteP, store.get('activity', []).then(a => ST.activity = a), store.get('chats', []).then(c => ST.chats = c)]);
   const td = ST.orders.filter(o => isToday(o.t)), d = st.days || [], t = d[d.length - 1] || {}, y = d[d.length - 2] || {};
   const delta = (a, b) => { if (!b) return a ? '<span class="delta">নতুন</span>' : ''; const p = Math.round((a - b) / b * 100); return `<span class="delta ${p < 0 ? 'down' : ''}">${p >= 0 ? '▲' : '▼'}${Math.abs(p)}%</span>`; };
   const cnt = s => ST.orders.filter(o => o.status === s).length;
@@ -420,7 +421,7 @@ MOUNT.customers = () => { const draw = () => { const q = $('#cq').value.toLowerC
 
 VIEWS.chat = async () => { ST.chats = await store.get('chats', []);
   return `<div class="note ok" style="margin-bottom:10px">🤖 কাস্টমার মেসেজ দিলে AI নিজে সাথে সাথে উত্তর দেয়। AI ক্রেডিট শেষ হলে রোবট নিজের শেখা উত্তর দেয়। আপনি হাতে উত্তর দিলে AI কিছুক্ষণ চুপ থাকে। কী উত্তর দেবে শেখাতে <a href="#" data-go="training" style="text-decoration:underline">🎓 AI প্রশিক্ষণ</a>।</div><div class="note info">🌐 সাইটের নিচে ডান কোণে একটা চ্যাট বাবল আছে। কাস্টমার সেখানে লিখলে মেসেজ এখানে আসবে, আর আপনার উত্তর সাথে সাথে তার স্ক্রিনে দেখাবে। Messenger-এর মেসেজের জন্য <a href="https://business.facebook.com/latest/inbox" target="_blank" style="text-decoration:underline">Meta Inbox ↗</a></div>
-  <div class="chatwrap"><div class="card"><h3>💬 কথোপকথন</h3><div class="list" style="overflow:auto">${ST.chats.map(c => `<div class="li" data-cid="${esc(c.cid)}" style="cursor:pointer"><span class="av" style="width:40px;height:40px;border-radius:50%;background:var(--g2);display:grid;place-items:center">👤</span><div class="grow"><b>${esc(c.name || 'ভিজিটর')} ${c.unread ? `<span class="tag" style="background:var(--pink);color:#fff">${c.unread}</span>` : ''}</b><small>${esc((c.msgs[c.msgs.length - 1] || {}).text || '').slice(0, 40)}</small></div><small>${ago(c.t)}</small></div>`).join('') || empty('💬', 'এখনো কোনো মেসেজ আসেনি')}</div></div>
+  <div class="chatwrap"><div class="card"><h3>💬 কথোপকথন</h3><div class="list" style="overflow:auto">${ST.chats.map(c => `<div class="li" data-cid="${esc(c.cid)}" style="cursor:pointer"><span class="av" style="width:40px;height:40px;border-radius:50%;background:var(--g2);display:grid;place-items:center">👤</span><div class="grow"><b>${esc(c.name || 'ভিজিটর')} ${c.unread ? `<span class="tag" style="background:var(--pink);color:#fff">${c.unread}</span>` : ''}</b><small data-noi18n>${esc((c.msgs[c.msgs.length - 1] || {}).text || '').slice(0, 40)}</small></div><small>${ago(c.t)}</small></div>`).join('') || empty('💬', 'এখনো কোনো মেসেজ আসেনি')}</div></div>
   <div class="card" id="cthread">${empty('👈', 'বাম পাশ থেকে একটা কথোপকথন বেছে নিন')}</div></div>`; };
 MOUNT.chat = v => {
   const open = cid => {
@@ -967,17 +968,17 @@ async function logout() { await fetch('/api/logout', { method: 'POST' }); if (wi
 let polling;
 async function start() {
   $('#login').classList.add('hidden');
-  await loadSite();
+  ST.siteP = loadSite(); // views wait for it themselves, so the dashboard can start loading at the same time
   buildNav(); $('#app').classList.remove('hidden');
   if (needLock()) showLock();
   go(location.hash.slice(1) || 'dashboard');
-  poll(); clearInterval(polling); polling = setInterval(poll, 20000);
+  clearInterval(polling); setTimeout(poll, 6000); polling = setInterval(poll, 20000);
 }
 (async function boot() {
   setTheme(localStorage.getItem('spsb_theme') || 'dark');
   if (localStorage.getItem('spsb_calm') === '1') document.body.classList.add('calm');
-  ST.cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
-  const me = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [cfg, me] = await Promise.all([fetch('/api/config').then(r => r.json()).catch(() => ({})), fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null)]);
+  ST.cfg = cfg;
   if (me && me.ok) { ST.user = me.user; start(); } else showLogin();
 })();
 window.SPSB = { ST, api, store, saveSite, toast, modal, closeModal, busy, esc, money, pname, imgUrl, resizeImage, slug, go, SITE };

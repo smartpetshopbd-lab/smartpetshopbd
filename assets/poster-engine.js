@@ -17,6 +17,8 @@
     bold: { name: 'বোল্ড ক্যাম্পেইন', desc: 'উজ্জ্বল রং আর বড় লেখা, অফার ও নতুন প্রোডাক্টের জন্য' },
     magazine: { name: 'ম্যাগাজিন', desc: 'রঙিন প্যানেলে লেখা, পাশে বড় প্রোডাক্ট' },
     neon: { name: 'নিয়ন গ্লাস', desc: 'রঙিন আলো আর কাঁচের কার্ড, আধুনিক লুক' },
+    pro: { name: 'ই-কমার্স প্রো', desc: 'বড় অনলাইন শপের মতো: সাদা ব্যাকগ্রাউন্ড, রঙিন বৃত্তে বড় প্রোডাক্ট, ফিচার কার্ড' },
+    promo: { name: 'অফার ব্যানার', desc: 'উপরে রঙিন ব্যানার, মাঝে প্রোডাক্ট, নিচে সুবিধা আর অর্ডার বাটন' },
     scene: { name: 'AI দৃশ্য', desc: 'AI-এর আঁকা সুন্দর দৃশ্যে আসল প্রোডাক্ট' },
   };
   const ALIAS = { studio: 'clean', noir: 'luxe', burst: 'bold', pastel: 'blush', split: 'magazine', aurora: 'neon' };
@@ -96,10 +98,10 @@
   }
   async function aiCut(img) {
     const lib = await aiLib();
-    const src = toCanvas(img, 1200);
+    const src = toCanvas(img, 1024);
     const blob = await new Promise(r => src.toBlob(r, 'image/png'));
     const out = await lib.removeBackground(blob, {
-      model: 'isnet_fp16', output: { format: 'image/png', quality: 1 },
+      model: 'isnet_fp16', output: { format: 'image/png', quality: 1 }, proxyToWorker: true, // runs in a worker so the page does not freeze
       publicPath: `https://staticimgly.com/@imgly/background-removal-data/${BGR_VER}/dist/`,
     });
     const bmp = await createImageBitmap(out);
@@ -406,8 +408,74 @@
     if (showCta) pill(x, j.tag || 'এখনই অর্ডার করুন', W / 2, ctaY, { size: W * 0.03, bg: T.ctaBg, color: T.ctaInk, align: 'center', shadow: T.ctaShadow });
   }
 
+  // "E-commerce" layouts (pro / promo), in the manner of the big Bangladeshi online shops' product posts:
+  // clean white base, the product big in the middle on a colour shape, short benefit cards and a colour band with the order line.
+  function featCards(x, W, feats, X0, Y, maxW, o) {
+    const n = Math.min(3, feats.length); if (!n) return 0;
+    const gap = W * 0.018, cw = (maxW - gap * (n - 1)) / n, ch = W * 0.115, s0 = W * 0.026;
+    for (let i = 0; i < n; i++) {
+      const cx = X0 + i * (cw + gap);
+      x.save(); x.shadowColor = 'rgba(40,20,60,.14)'; x.shadowBlur = W * 0.025; x.shadowOffsetY = W * 0.008; x.fillStyle = o.card; rr(x, cx, Y, cw, ch, W * 0.022); x.fill(); x.restore();
+      x.save(); x.fillStyle = o.icon; x.beginPath(); x.arc(cx + cw / 2, Y + ch * 0.3, s0 * 0.62, 0, 7); x.fill();
+      x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, s0 * 0.14); x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
+      x.moveTo(cx + cw / 2 - s0 * 0.28, Y + ch * 0.3); x.lineTo(cx + cw / 2 - s0 * 0.06, Y + ch * 0.3 + s0 * 0.22); x.lineTo(cx + cw / 2 + s0 * 0.3, Y + ch * 0.3 - s0 * 0.2); x.stroke(); x.restore();
+      text(x, feats[i], cx + cw / 2, Y + ch * 0.55, { size: s0, weight: 700, color: o.ink, maxW: cw - W * 0.02, maxLines: 2, align: 'center', min: s0 * 0.62, lh: 1.1 });
+    }
+    return ch;
+  }
+  async function ecomLayout(x, W, H, j, art, T) {
+    const M = W * 0.06, ratio = H / W, tall = ratio > 1.5, sq = ratio < 1.1;
+    x.fillStyle = T.base; x.fillRect(0, 0, W, H);
+    paws(x, W, H, T.paw, 12, W / 1080, 3);
+    const off = j.p.old > j.p.price ? Math.round((1 - j.p.price / j.p.old) * 100) : 0;
+    const fh = footer(x, W, H, j, T.foot);
+    let y = M * 0.7;
+    if (T.banner) { // promo: colour banner at the top with the headline in it
+      const bh = W * (tall ? 0.42 : sq ? 0.26 : 0.31);
+      const g = x.createLinearGradient(0, 0, W, bh); g.addColorStop(0, T.banner[0]); g.addColorStop(1, T.banner[1]); x.fillStyle = g;
+      x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W, bh * 0.86); x.quadraticCurveTo(W / 2, bh * 1.12, 0, bh * 0.86); x.closePath(); x.fill();
+      const lh = await logo(x, M, y, W * 0.1, { plate: '#fff' });
+      pill(x, tagLine(j), W - M, y + lh * 0.2, { size: W * 0.02, bg: 'rgba(255,255,255,.2)', color: '#fff', align: 'right', font: EN, ls: '1px', maxW: W * 0.6 });
+      y += Math.max(lh, W * 0.09) + W * 0.025;
+      y += headline(x, j.head, W / 2, y, { size: W * (tall ? 0.085 : 0.07), maxW: W - M * 2, maxLines: 2, ink: '#fff', accent: T.bannerAccent, align: 'center', shadow: 'rgba(0,0,0,.25)' }).h;
+      y = Math.max(y + W * 0.02, bh * 1.04);
+    } else { // pro: logo + tag, headline on white
+      const lh = await logo(x, M, y, W * 0.11);
+      pill(x, tagLine(j), W - M, y + lh * 0.2, { size: W * 0.02, bg: T.tagBg, color: T.tagInk, align: 'right', font: EN, ls: '1px', maxW: W * 0.6 });
+      y += Math.max(lh, W * 0.09) + W * 0.02;
+      y += headline(x, j.head, W / 2, y, { size: W * (tall ? 0.088 : sq ? 0.068 : 0.074), maxW: W - M * 2, maxLines: 2, ink: T.ink, accent: T.accent, align: 'center' }).h + W * 0.005;
+    }
+    y += text(x, j.title || j.p.name, W / 2, y, { size: W * 0.028, weight: 700, font: EN, color: T.title, maxW: W * 0.84, maxLines: 1, align: 'center' }).h + W * 0.015;
+    // bottom-up: footer, CTA, feature cards, product
+    const feats = featuresOf(j).slice(0, 3), ctaH = W * 0.032 * 1.95;
+    let bot = H - fh - W * 0.03;
+    const ctaY = bot - ctaH; if (!sq) bot = ctaY - W * 0.025; // square posts: the footer already carries the order line
+    const cardsH = W * 0.115, cardsY = bot - cardsH;
+    const pBottom = cardsY - W * 0.035, pTop = y + W * 0.01, ph = pBottom - pTop;
+    // colour shape behind the product
+    const cy = pTop + ph * 0.52, R = Math.min(W * 0.36, ph * 0.56);
+    x.save(); const cg = x.createLinearGradient(W / 2 - R, cy - R, W / 2 + R, cy + R); cg.addColorStop(0, T.circle[0]); cg.addColorStop(1, T.circle[1]); x.fillStyle = cg;
+    x.beginPath(); x.arc(W / 2, cy, R, 0, 7); x.fill(); x.globalAlpha = 0.35; x.strokeStyle = T.circle[1]; x.lineWidth = W * 0.004; x.setLineDash([W * 0.012, W * 0.014]);
+    x.beginPath(); x.arc(W / 2, cy, R * 1.12, 0, 7); x.stroke(); x.restore();
+    const r = drawProduct(x, art, W / 2, pBottom, W * (tall ? 0.74 : 0.62), ph * 0.98, { shadow: 'rgba(30,10,40,.35)', drop: 'rgba(30,10,40,.28)' });
+    if (r) {
+      if (off >= 5) { // discount ribbon (percent only, never a price)
+        x.save(); x.translate(W - M - W * 0.02, pTop + W * 0.06); x.rotate(0.12); pill(x, off + '% ছাড়', 0, 0, { size: W * 0.036, bg: T.ribbon, color: '#fff', align: 'right', shadow: 'rgba(0,0,0,.25)' }); x.restore();
+        seal(x, M + W * 0.08, pTop + W * 0.1, W * 0.068, T.sealBg, T.sealInk, '100%', 'অরিজিনাল');
+      } else seal(x, Math.min(W - M - W * 0.07, r.X + r.w + W * 0.02), Math.max(pTop + W * 0.07, r.Y + W * 0.04), W * 0.07, T.sealBg, T.sealInk, '100%', 'অরিজিনাল');
+    }
+    featCards(x, W, feats, M, cardsY, W - M * 2, { card: T.card, icon: T.icon, ink: T.cardInk });
+    if (!sq) pill(x, j.tag || 'এখনই অর্ডার করুন', W / 2, ctaY, { size: W * 0.032, bg: T.ctaBg, color: '#fff', align: 'center', shadow: 'rgba(0,0,0,.25)' });
+  }
+
   /* ---------- styles ---------- */
   const PAINT = {
+    pro: (x, W, H, j, a) => ecomLayout(x, W, H, j, a, { base: '#ffffff', paw: 'rgba(232,51,111,.05)', ink: '#1f1530', accent: '#e8336f', title: '#6b5a7a', tagBg: '#1f1530', tagInk: '#fff',
+      circle: ['#ffd1e1', '#ffe7c2'], card: '#ffffff', icon: '#e8336f', cardInk: '#2a1d38', ctaBg: '#e8336f', ribbon: '#e11d48', sealBg: '#1f1530', sealInk: '#f7c64b',
+      foot: { bg: '#1f1530', color: '#ffffff', mid: '#ffb3cd' } }),
+    promo: (x, W, H, j, a) => ecomLayout(x, W, H, j, a, { base: '#fff8f1', paw: 'rgba(255,122,0,.06)', banner: ['#ff6a00', '#e8336f'], bannerAccent: '#fff3a3', title: '#7a5a48',
+      circle: ['#fff0d9', '#ffd9c2'], card: '#ffffff', icon: '#ff6a00', cardInk: '#3a2416', ctaBg: '#e8336f', ribbon: '#16a34a', sealBg: '#ff6a00', sealInk: '#fff',
+      foot: { bg: '#3a2416', color: '#ffffff', mid: '#ffd29e' } }),
     clean: (x, W, H, j, a) => sideLayout(x, W, H, j, a, {
       bg(x, W, H) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fffdf9'); g.addColorStop(1, '#fbf1ea'); x.fillStyle = g; x.fillRect(0, 0, W, H);
         glow(x, W * 0.76, H * 0.6, W * 0.42, 'rgba(255,61,139,.13)'); glow(x, W * 0.95, H * 0.1, W * 0.3, 'rgba(247,198,75,.18)'); paws(x, W, H, 'rgba(232,51,111,.045)', 10, W / 1080, 3); },

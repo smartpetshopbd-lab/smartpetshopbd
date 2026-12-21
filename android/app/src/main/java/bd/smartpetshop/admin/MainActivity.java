@@ -26,6 +26,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
     static final String HOST = "smartpetshopbd.pages.dev";
     static final String HOME = "https://" + HOST + "/admin/";
     static final int FILE_REQ = 7;
-    static final String VERSION = "1.3";
+    static final String VERSION = "1.4";
     static final String CHANNEL = "spsb_alerts";
     int notifId = 1;
 
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         s.setUserAgentString(s.getUserAgentString() + " SPSAdminApp/" + VERSION);
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -82,6 +84,12 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return route(r.getUrl());
+            }
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                // the page ran out of memory (big image edits): start a fresh page instead of freezing or closing the app
+                recreate();
+                return true;
             }
             @Override
             public void onPageFinished(WebView v, String url) {

@@ -426,3 +426,35 @@ body.calm .aigirl,body.calm .g-head,body.calm .g-eyes,body.calm .g-bow,body.calm
   .aigirl{left:14px;right:auto;bottom:calc(98px + env(safe-area-inset-bottom));width:56px;height:56px}
   .aipop{left:14px;right:auto;bottom:calc(166px + env(safe-area-inset-bottom))}
 }
+
+/* ===== v2.3: clear header icons, language switch, studio editor ===== */
+.ibtn.tb{width:46px;height:46px;color:var(--tx)}
+.ibtn.tb svg{width:24px;height:24px}
+.ibtn.tb .i-sun{display:none;color:#f7c64b}.ibtn.tb .i-moon{color:#c9b6ff}
+[data-theme=light] .ibtn.tb .i-sun{display:block}[data-theme=light] .ibtn.tb .i-moon{display:none}
+.ibtn.site{background:linear-gradient(135deg,rgba(46,230,193,.18),rgba(74,168,255,.18));color:#4ad9c8}
+.ibtn.lang{width:auto;padding:0 10px;gap:0;display:flex;font:800 .78rem/1 'Sora','Hind Siliguri',sans-serif;border-radius:14px}
+.ibtn.lang span{padding:6px 7px;border-radius:9px;color:var(--mut)}
+html[lang=en] .ibtn.lang .l-en,html[lang=bn] .ibtn.lang .l-bn{background:var(--g2);color:#fff}
+@media(max-width:860px){.ibtn.tb{width:40px;height:40px}.ibtn.tb svg{width:22px;height:22px}.top .ibtn{flex:none}.top .pill.live{display:none}.ibtn.lang{padding:0 3px}.ibtn.lang span{padding:6px 7px}html[lang=en] .ibtn.lang .l-en,html[lang=bn] .ibtn.lang .l-bn{display:none}html[lang=en] .ibtn.lang .l-bn,html[lang=bn] .ibtn.lang .l-en{background:var(--g2);color:#fff}}
+/* studio: the preview stays in view while you edit */
+.studio{align-items:start}
+.studio .stage{position:sticky;top:84px;flex-direction:column;gap:10px;display:flex;align-items:center;justify-content:center}
+.studio .stbar{display:none;gap:8px}
+.studio .pcard .pb .row{flex-wrap:nowrap}
+@media(max-width:1100px){.studio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.studio .stage{grid-column:1/-1;order:-2}.studio .stedit{grid-column:1/-1;order:-1;display:grid;grid-template-columns:1fr 1fr;gap:16px}.studio .stedit>.card{margin:0}}
+@media(max-width:860px){
+  .studio{grid-template-columns:minmax(0,1fr)}
+  .studio .stage{top:calc(66px + env(safe-area-inset-top));z-index:15;min-height:0;padding:8px;background:var(--bg2);box-shadow:0 18px 30px -18px rgba(0,0,0,.8)}
+  .studio .stage canvas{max-height:36vh}
+  .studio .stbar{display:flex}
+  .studio .stedit{grid-template-columns:minmax(0,1fr)}
+  #stLayers{display:grid;grid-template-columns:1fr 1fr;gap:6px}#stLayers .layer{margin:0}#stLayers #stAddT{grid-column:1/-1}
+}
+/* v4: light mode for phones and the Android app: no heavy blur or long animations, so pages appear at once */
+.lite .card,.lite .glass,.lite .dock,.lite .sheet,.lite .modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lite .card{background:var(--card2)}
+.lite .aurora i{animation:none;filter:blur(60px)}
+.lite .page,.lite .page>*{animation:none!important}
+.lite .stat::after,.lite .phero::after{filter:none;opacity:.12}
+.page>*{animation-duration:.3s}.page>*:nth-child(n){animation-delay:0s}
