@@ -2,7 +2,7 @@
    python3 scripts/cut.py IN OUT.png            -> one picture
    python3 scripts/cut.py --shop [--max N]      -> cut every in-stock product that has no saved cut-out yet and send it to the shop
 Uses rembg with the BiRefNet model (much cleaner edges than the in-browser model); the mask is applied to the HD photo (<=2000px) with a smooth edge."""
-import io, json, os, sys, time, base64, urllib.request
+import io, json, os, sys, time, base64, urllib.request, urllib.error
 from PIL import Image
 
 SITE = os.environ.get('SITE', 'https://smartpetshopbd.pages.dev')
@@ -73,11 +73,16 @@ if __name__ == '__main__':
     print(f'{len(todo)} products need a cut-out')
     done = 0; t0 = time.time()
     for it in todo:
-        if time.time() - t0 > 100 * 60: tok = oidc(); t0 = time.time()
+        if time.time() - t0 > 4 * 60: tok = oidc(); t0 = time.time()  # GitHub OIDC tokens only live a few minutes
         try:
             res = cut_image(fetch(it['url']))
             if not res: print('skip (empty)', it['pid']); continue
-            call(tok, 'POST', {'pid': it['pid'], 'src': it['src'], 'png': png_b64(res)}); done += 1
+            body = {'pid': it['pid'], 'src': it['src'], 'png': png_b64(res)}
+            try: call(tok, 'POST', body)
+            except urllib.error.HTTPError as e:
+                if e.code != 401: raise
+                tok = oidc(); t0 = time.time(); call(tok, 'POST', body)  # the short-lived GitHub token ran out: get a new one
+            done += 1
             print('ok', it['pid'])
         except Exception as e:
             print('fail', it['pid'], e)

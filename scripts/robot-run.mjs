@@ -9,8 +9,9 @@ async function oidc() {
   const r = await fetch(u + '&audience=spsb-robot', { headers: { Authorization: 'Bearer ' + t } });
   return (await r.json()).value;
 }
-const tok = await oidc();
+// GitHub OIDC tokens only live a few minutes and a poster can take longer (cut-out, AI scenes, drawing): ask for a new one per call
 const call = async (method, body) => {
+  const tok = await oidc();
   const r = await fetch(SITE + '/api/robot/cron', { method, headers: { Authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(method + ' ' + r.status + ' ' + JSON.stringify(j)); return j;
 };
