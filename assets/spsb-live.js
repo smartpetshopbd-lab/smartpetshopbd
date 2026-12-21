@@ -31,7 +31,7 @@
       const it = items(); if (!it.length) return;
       const c = cust || {}, f = fee();
       const sig = it.map(x => x.p.id + 'x' + x.q).join('|') + '|' + (c.phone || '');
-      post('/api/order', { via: wa.matches('[data-msorder]') ? 'messenger' : 'whatsapp', items: it.map(x => ({ id: x.p.id, name: x.p.name_en || x.p.name_bn, size: x.p.size || '', price: x.p.price, q: x.q })), fee: f, area: area, name: c.name, phone: c.phone, addr: c.addr, note: c.note, sig: btoa(unescape(encodeURIComponent(sig))).slice(0, 64) });
+      post('/api/order', { via: wa.matches('[data-msorder]') ? 'messenger' : 'whatsapp', items: it.map(x => ({ id: x.p.id, name: x.p.name_en || x.p.name_bn, size: x.p.size || '', price: x.p.price, q: x.q })), fee: f, area: area, dist: c.dist, upz: c.upz, zone: (typeof zone === 'function' ? zone() : null), coupon: c.coupon || '', name: c.name, phone: c.phone, addr: c.addr, note: c.note, sig: btoa(unescape(encodeURIComponent(sig))).slice(0, 64) });
     } catch (er) {}
   }, true);
 
