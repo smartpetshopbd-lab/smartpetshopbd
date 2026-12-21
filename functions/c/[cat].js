@@ -30,6 +30,6 @@ footer{text-align:center;color:#8a6f5a;padding:30px 10px;font-size:.9rem}</style
 <div class="cats">${nav}</div>
 <div class="grid">${list.map(p => `<a href="/p/${encodeURIComponent(p.id)}"><img loading="lazy" src="${esc(img(p).replace(PUBLIC, ''))}" alt="${esc(pname(p))}${p.size ? ' ' + esc(p.size) : ''}"><div>${esc(pname(p))}${p.size ? ' · ' + esc(p.size) : ''}</div><b>৳${esc(p.price)}</b>${p.stock === false ? '<span class="o">Out of stock</span>' : ''}</a>`).join('')}</div>
 <p style="margin-top:24px">Smart Pet Shop BD (স্মার্ট পেট শপ বিডি), Chak Mirpur, Dhaka 1216 · Call / WhatsApp 01993-494578 · <a href="/">Order online</a></p></main>
-<footer>© Smart Pet Shop BD · <a href="https://www.facebook.com/profile.php?id=61591828791147">Facebook</a></footer></body></html>`;
+<footer>© Smart Pet Shop BD · <a href="https://www.facebook.com/smartpetshopbd">Facebook</a></footer></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 }
