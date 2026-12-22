@@ -163,6 +163,16 @@ Give 3 to 5 facts.`;
   if (last && last.facts.filter(f => f.ok).length >= 2) return last;
   return { fail: errs.join(' · ') || 'no usable answer' };
 }
+// Proofreading only: spelling, doubled words, broken words. Any bigger change is thrown away and the original is kept.
+const digits = t => (String(t).match(/[0-9০-৯]+/g) || []).join(',');
+export async function proofread(env, post) {
+  const sys = 'You are a careful Bangla proofreader. Correct ONLY spelling mistakes, wrongly repeated words, broken or half-English words, and wrong case endings in the text. Do not rephrase, shorten, add or remove anything else. Keep every number, name, emoji, bracket and blank line. Reply with the corrected text only.';
+  try {
+    const out = (await runText(env, WRITE_MODELS[0], [{ role: 'system', content: sys }, { role: 'user', content: post }], 1400, 0)).trim();
+    const same = digits(out) === digits(post) && Math.abs(out.length - post.length) <= post.length * 0.06 && out.split(/\n\s*\n/).length === post.split(/\n\s*\n/).length;
+    return same ? out : post;
+  } catch (e) { return post; }
+}
 // a second model reads the post next to the source and lists anything that is not supported
 export async function checkPost(env, w, src) {
   const msg = `You are a strict fact-checker. Compare the Bangla Facebook post with the SOURCE.
@@ -223,6 +233,7 @@ export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
     if (w && w.quota) await quota(topic.key);
     if (!w || w.fail) { await log(env, id, '↩️', 'লেখা উৎসের সাথে মিলল না, অন্য বিষয় দেখছি (' + (w ? w.fail : '') + ')'); continue; }
     await log(env, id, '✍️', `পোস্ট লেখা হলো (${w.model.split('/').pop()}) · ${w.facts.filter(f => f.ok).length}/${w.facts.length}টা তথ্য উৎসের লাইনের সাথে হুবহু মিলেছে${w.skipped ? ' (বাদ: ' + w.skipped + ')' : ''}`);
+    w.post = await proofread(env, w.post);
     let chk = await checkPost(env, w, src);
     if (chk.quota) await quota(topic.key);
     await log(env, id, chk.ok ? '✅' : '🛑', chk.ok ? `ফ্যাক্ট-চেক পাস${chk.score ? ' · নির্ভুলতা ' + chk.score + '/10' : ''}` : 'ফ্যাক্ট-চেকে সমস্যা: ' + chk.problems.join('; '));

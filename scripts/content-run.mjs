@@ -12,6 +12,7 @@ const call = async (method, q = '', body) => { // a fresh short-lived token for 
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(method + ' ' + r.status + ' ' + JSON.stringify(j)); return j;
 };
 for (const id of (process.env.DROP || '').split(',').map(x => x.trim()).filter(Boolean)) { try { await call('POST', '', { drop: id }); console.log('dropped:', id); } catch (e) { console.log('not dropped:', id, e.message); } }
+for (const id of (process.env.PROOF || '').split(',').map(x => x.trim()).filter(Boolean)) { try { console.log('proofread:', id, (await call('POST', '', { proof: id })).changed); } catch (e) { console.log('not proofread:', id, e.message); } }
 if (process.env.REVIEW === 'true') { // print the waiting drafts and save their cards (workflow artifact), nothing is made or published
   const { mkdirSync, writeFileSync } = await import('node:fs'); mkdirSync('cards', { recursive: true });
   for (const p of (await call('GET', '?posts=1')).posts) {
