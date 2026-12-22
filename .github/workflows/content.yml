@@ -16,6 +16,10 @@ on:
         description: 'true = only print the waiting drafts and save their cards'
         required: false
         default: 'false'
+      drop:
+        description: 'Ids of weak automatic drafts to throw away first (comma separated)'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write
@@ -31,8 +35,9 @@ jobs:
       - name: Make (and publish) a story post if one is due
         env:
           DRAFTS: ${{ github.event.inputs.drafts || '0' }}
+          DROP: ${{ github.event.inputs.drop || '' }}
           REVIEW: ${{ github.event.inputs.review || 'false' }}
         run: node scripts/content-run.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Small previews of the cards in the log
         if: github.event.inputs.review == 'true'
-        with: { name: cards, path: cards, retention-days: 3 }
+        run: for f in cards/*.jpg; do [ -e "$f" ] || continue; convert "$f" -resize 640x -quality 72 p.jpg 2>/dev/null || cp "$f" p.jpg; echo "card64 $(basename "$f") $(base64 -w0 p.jpg)"; done

@@ -4,7 +4,7 @@
 // POST {id, image, slot} -> keep the rendered photo card; publish it if auto posting is on
 import { json } from '../_util.js';
 import { verifyGithub } from '../_oidc.js';
-import { getCCfg, getState, saveState, dueSlot, makeDraft, setCard, publishPost, log, getLog, listPosts } from '../_content.js';
+import { getCCfg, getState, saveState, dueSlot, makeDraft, setCard, publishPost, log, getLog, listPosts, getPost, delPost } from '../_content.js';
 
 export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
@@ -41,6 +41,10 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
   let b; try { b = await request.json(); } catch (e) { return json({ ok: false, error: 'bad json' }, 400); }
+  if (b.drop) { // a review run may throw away a weak automatic draft; never a posted one
+    const p = await getPost(env, String(b.drop)); if (!p || p.status !== 'draft' || !/^AI/.test(p.by || '')) return json({ ok: false, error: 'not a waiting AI draft' }, 400);
+    await delPost(env, p.id); await log(env, p.id, '🗑️', 'মান ভালো হয়নি বলে ড্রাফট বাদ দেওয়া হলো'); return json({ ok: true });
+  }
   const img = String(b.image || '').replace(/^data:image\/\w+;base64,/, '');
   if (img.length < 1000) { await log(env, b.id, '❌', 'কার্ড ডিজাইন হয়নি: ' + String(b.error || '').slice(0, 200)); return json({ ok: false, error: 'no image' }, 400); }
   let p = await setCard(env, b.id, img);
