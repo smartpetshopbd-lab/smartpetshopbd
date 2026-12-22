@@ -149,11 +149,12 @@ Give 3 to 5 facts.`;
       const js = parseJson(await runText(env, m, [{ role: 'system', content: sys }, { role: 'user', content: user }]));
       const name = m.split('/').pop(), words = String(js.post || '').trim().split(/\s+/).length;
       if (!js.post || !js.title || !/[\u0980-\u09FF]/.test(js.post)) { errs.push(name + ': no post in the answer'); continue; }
+      if (/[\u0980-\u09FF][A-Za-z]{2}|[A-Za-z]{2}[\u0985-\u09B9]/.test(js.post + ' ' + js.title)) { errs.push(name + ': Bangla and English letters mixed in one word'); continue; }
       if (words < 110) { errs.push(name + ': only ' + words + ' words'); continue; }
       const facts = (Array.isArray(js.facts) ? js.facts : []).slice(0, 6).map(f => ({ bn: String(f.bn || '').slice(0, 200), quote: String(f.quote || '').slice(0, 400) }));
       const srcN = norm(src.text);
       facts.forEach(f => { const q = norm(f.quote); f.ok = q.length > 12 && (srcN.includes(q) || q.split(' ').filter(w => w.length > 3).filter(w => srcN.includes(w)).length >= 0.85 * q.split(' ').filter(w => w.length > 3).length); });
-      last = { model: m, title: String(js.title).replace(/["“”]/g, '').slice(0, 48), kicker: String(js.kicker || KIND_BN[topic.kind]).slice(0, 22), post: String(js.post).trim().slice(0, 3000),
+      last = { model: m, title: String(js.title).replace(/["“”]/g, '').split('|').map(t => t.trim()).filter(Boolean).slice(0, 2).join('|').slice(0, 56), kicker: String(js.kicker || KIND_BN[topic.kind]).slice(0, 22), post: String(js.post).trim().slice(0, 3000),
         hashtags: (Array.isArray(js.hashtags) ? js.hashtags : []).map(h => '#' + String(h).replace(/^#/, '').replace(/\s+/g, '')).slice(0, 6), facts, img: String(js.img || '').slice(0, 600) };
       if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return { ...last, skipped: errs.join(' · ') };
       errs.push(m.split('/').pop() + ': ' + facts.filter(f => f.ok).length + '/' + facts.length + ' quotes matched');
@@ -164,16 +165,18 @@ Give 3 to 5 facts.`;
 }
 // a second model reads the post next to the source and lists anything that is not supported
 export async function checkPost(env, w, src) {
-  const msg = `You are a strict fact-checker. Compare the Bangla Facebook post with the SOURCE. List every claim in the post (names, numbers, dates, events) that is NOT supported by the SOURCE, and myths stated as facts. Ignore style, emojis, opinions, the closing question, and facts the post leaves out (that is not a problem).
+  const msg = `You are a strict fact-checker. Compare the Bangla Facebook post with the SOURCE.
+Step 1: for EVERY number, date, statistic and cause-and-effect claim in the post, find the SOURCE sentence and compare the exact meaning: what is being counted, of what group, and under which condition. A right number attached to the wrong thing is an error (for example "1 in 100 of them survive" is not "1 in 100 cats is one of them").
+Step 2: check names, places and events, and myths stated as facts. Ignore style, emojis, opinions, the closing question, and facts the post leaves out (that is not a problem).
 SOURCE:
 """${src.text.slice(0, 6000)}"""
 POST:
 """${w.post}"""
-Reply with JSON only: {"ok": true or false, "score": 1-10 accuracy, "problems": ["short English description", ...]}`;
+Reply with JSON only: {"claims": [{"post": "claim in English", "source": "what the SOURCE really says", "same": true or false}], "ok": true only if every claim is the same, "score": 1-10 accuracy, "problems": ["only real errors, short English"]}`;
   for (const m of CHECK_MODELS.filter(x => x !== w.model)) { // never the model that wrote it
-    try { const js = parseJson(await runText(env, m, [{ role: 'user', content: msg }], 400, 0.1)); if (typeof js.ok === 'boolean' || js.score) return { ok: js.ok !== false && (+js.score || 10) >= 7, score: +js.score || null, problems: (js.problems || []).slice(0, 5).map(String), model: m }; } catch (e) { if (await aiQuotaHit(env, e)) return { ok: false, quota: true, problems: [] }; }
+    try { const js = parseJson(await runText(env, m, [{ role: 'user', content: msg }], 1100, 0.1)); const wrong = (Array.isArray(js.claims) ? js.claims : []).filter(c => c && c.same === false).map(c => `${c.post} ≠ ${c.source}`.slice(0, 220)); if (wrong.length) js.problems = wrong; if (typeof js.ok === 'boolean' || js.score) return { ok: !wrong.length && js.ok !== false && (+js.score || 10) >= 7, score: +js.score || null, problems: (js.problems || []).slice(0, 5).map(String), model: m }; } catch (e) { if (await aiQuotaHit(env, e)) return { ok: false, quota: true, problems: [] }; }
   }
-  return { ok: true, score: null, problems: [], model: 'unavailable' };
+  return { ok: false, score: null, problems: ['ফ্যাক্ট-চেক করা যায়নি'], model: 'unavailable' };
 }
 async function picture(env, src, w) {
   if (src.image && /upload\.wikimedia\.org\/wikipedia\/commons\//.test(src.image) && /\.(jpe?g|png)$/i.test(src.image)) {

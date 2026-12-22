@@ -32,7 +32,7 @@ try {
   execSync('npm i --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium && sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null', { stdio: 'inherit' });
   const { chromium } = await import('playwright');
   browser = await chromium.launch(); page = await browser.newPage();
-  await page.goto(SITE + '/assets/content-render.html?v=1', { waitUntil: 'networkidle' });
+  await page.goto(SITE + '/assets/content-render.html?v=2', { waitUntil: 'networkidle' });
 } catch (e) { console.error(e); }
 let bad = 0;
 for (const j of jobs) {

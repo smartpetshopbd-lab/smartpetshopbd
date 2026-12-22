@@ -6,25 +6,27 @@
   let fontsP;
   function fonts() {
     if (fontsP) return fontsP;
+    let css = Promise.resolve(); // document.fonts.load() finds nothing until the stylesheet itself has arrived
     if (!document.querySelector('link[data-cc-fonts]')) {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.ccFonts = '1';
       l.href = 'https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@500;600;700&display=swap';
-      document.head.appendChild(l);
+      css = new Promise(r => { l.onload = l.onerror = r; }); document.head.appendChild(l);
     }
-    fontsP = Promise.race([Promise.all(['800 60px "Baloo Da 2"', '700 60px "Baloo Da 2"', '600 40px "Hind Siliguri"', '700 40px "Hind Siliguri"'].map(f => document.fonts.load(f, 'বাংলা'))), new Promise(r => setTimeout(r, 6000))]).then(() => document.fonts.ready);
+    fontsP = Promise.race([css.then(() => Promise.all(['800 60px "Baloo Da 2"', '700 60px "Baloo Da 2"', '600 40px "Hind Siliguri"', '700 40px "Hind Siliguri"'].map(f => document.fonts.load(f, 'বাংলা Smart')))), new Promise(r => setTimeout(r, 9000))]).then(() => document.fonts.ready);
     return fontsP;
   }
   const load = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
   function cover(x, img, w, h) { const s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s; x.drawImage(img, (w - iw) / 2, Math.min(0, (h - ih) * 0.35), iw, ih); }
   function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
   // wraps words (both parts keep their own colour) into at most maxLines lines
-  function layout(x, parts, size, maxW) {
+  function layout(x, parts, size, maxW, split) {
     x.font = `800 ${size}px ${HEAD}`;
     const words = []; parts.forEach((p, i) => p.split(/\s+/).filter(Boolean).forEach(w => words.push({ w, hi: i === 1 })));
     const lines = [[]]; let cur = 0;
     for (const wd of words) {
       const ww = x.measureText(wd.w + ' ').width;
-      if (cur + ww > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; }
+      const last = lines[lines.length - 1];
+      if ((cur + ww > maxW || (split && wd.hi && last.length && !last[last.length - 1].hi)) && lines[lines.length - 1].length) { lines.push([]); cur = 0; }
       lines[lines.length - 1].push(wd); cur += ww;
     }
     return lines;
@@ -59,7 +61,10 @@
     // headline: auto size, up to 3 lines, second part in gold
     const parts = String(o.title || '').split('|').map(s => s.trim()).filter(Boolean).slice(0, 2);
     let size = 108, lines;
-    for (; size >= 58; size -= 4) { lines = layout(x, parts, size, W - 150); if (lines.length <= 3) break; }
+    for (; size >= 58; size -= 4) {
+      lines = layout(x, parts, size, W - 150, true); if (lines.length <= 3) break; // the gold part starts on its own line when that fits
+      lines = layout(x, parts, size, W - 150); if (lines.length <= 3 && size <= 92) break;
+    }
     const lh = size * 1.18, cta = o.cta === undefined ? 'পুরো গল্পটা পড়ুন নিচে 👇' : o.cta;
     let y = H - 150 - (lines.length - 1) * lh - (cta ? 0 : -40);
     const barTop = y - size * 0.75;
