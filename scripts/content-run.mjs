@@ -11,6 +11,14 @@ const call = async (method, q = '', body) => { // a fresh short-lived token for 
   const r = await fetch(SITE + '/api/content/cron' + q, { method, headers: { Authorization: 'Bearer ' + await oidc(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(method + ' ' + r.status + ' ' + JSON.stringify(j)); return j;
 };
+if (process.env.REVIEW === 'true') { // print the waiting drafts and save their cards (workflow artifact), nothing is made or published
+  const { mkdirSync, writeFileSync } = await import('node:fs'); mkdirSync('cards', { recursive: true });
+  for (const p of (await call('GET', '?posts=1')).posts) {
+    console.log('draft:', JSON.stringify(p));
+    if (p.card) { const r = await fetch(SITE + p.card); if (r.ok) writeFileSync(`cards/${p.id}.jpg`, Buffer.from(await r.arrayBuffer())); }
+  }
+  process.exit(0);
+}
 const jobs = [];
 for (let i = 0; i < Math.max(1, DRAFTS); i++) {
   const j = await call('GET', DRAFTS ? '?draft=1' : '');

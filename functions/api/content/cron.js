@@ -14,6 +14,7 @@ export async function onRequestGet({ request, env }) {
     let use = []; try { use = ((await env.DB.prepare('SELECT h, kind, n, c FROM ai_hour ORDER BY h DESC LIMIT 12').all()).results || []).map(r => new Date(r.h * 3600e3).toISOString().slice(5, 13) + ' ' + r.kind + ' ' + Math.round(r.n) + ' x' + r.c); } catch (e) {}
     return json({ ok: true, ai: { probe, use }, log: await getLog(env, 40) });
   }
+  if (new URL(request.url).searchParams.get('posts') === '1') return json({ ok: true, posts: (await listPosts(env, 10)).filter(p => p.status === 'draft') }); // drafts for a review run
   const cfg = await getCCfg(env), draft = new URL(request.url).searchParams.get('draft') === '1';
   let slot = null, prep = false;
   if (!draft && !cfg.on) {

@@ -12,6 +12,10 @@ on:
         description: 'Only make this many drafts (nothing is published)'
         required: false
         default: '0'
+      review:
+        description: 'true = only print the waiting drafts and save their cards'
+        required: false
+        default: 'false'
 permissions:
   contents: read
   id-token: write
@@ -27,4 +31,8 @@ jobs:
       - name: Make (and publish) a story post if one is due
         env:
           DRAFTS: ${{ github.event.inputs.drafts || '0' }}
+          REVIEW: ${{ github.event.inputs.review || 'false' }}
         run: node scripts/content-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event.inputs.review == 'true'
+        with: { name: cards, path: cards, retention-days: 3 }
