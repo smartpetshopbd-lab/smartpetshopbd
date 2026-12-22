@@ -20,6 +20,10 @@ on:
         description: 'Ids of weak automatic drafts to throw away first (comma separated)'
         required: false
         default: ''
+      proof:
+        description: 'Ids of waiting automatic drafts to proofread again (comma separated)'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write
@@ -36,6 +40,7 @@ jobs:
         env:
           DRAFTS: ${{ github.event.inputs.drafts || '0' }}
           DROP: ${{ github.event.inputs.drop || '' }}
+          PROOF: ${{ github.event.inputs.proof || '' }}
           REVIEW: ${{ github.event.inputs.review || 'false' }}
         run: node scripts/content-run.mjs
       - name: Small previews of the cards in the log
