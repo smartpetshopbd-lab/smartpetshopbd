@@ -105,19 +105,18 @@
     el.dataset.lv = lv;
     el.style.setProperty('--p', (p * 100).toFixed(1));
     el.querySelector('.gnum').textContent = A.on ? fmtK(left) : 'বন্ধ';
-    el.title = A.on ? `আজ AI ক্রেডিট বাকি ${bn(left)} / ${bn(A.limit)}` : 'AI এখনো জোড়া হয়নি';
+    el.title = A.on ? `AI ক্রেডিট বাকি ${bn(left)} / ${bn(A.limit)}` : 'AI এখনো জোড়া হয়নি';
     const pop = document.getElementById('aiPop'); if (pop && !pop.classList.contains('hidden')) pop.innerHTML = popHTML();
   }
-  function resetIn() { const now = new Date(), r = new Date(now); r.setUTCHours(24, 0, 0, 0); const m = Math.round((r - now) / 60e3); return `${Math.floor(m / 60)} ঘণ্টা ${m % 60} মিনিট`; }
   function popHTML() {
     const left = Math.max(0, A.limit - A.used), pct = Math.min(100, A.used / A.limit * 100), lv = A.on ? level(left, A.limit) : 'off';
     const msg = { ok: '✅ আজকের জন্য যথেষ্ট ক্রেডিট আছে', mid: '🙂 অর্ধেকের কম বাকি, তবু চলবে', low: '⚠️ ক্রেডিট কম! শেষ হলে রোবট নিজে টেমপ্লেট দিয়ে কাজ চালাবে, টাকা কাটবে না', off: '🔌 AI এখনো জোড়া হয়নি, রোবট টেমপ্লেট দিয়ে চলছে' }[lv];
     return `<div class="between"><b>🧠 আমি মিতু, আপনার AI সহকারী</b><button class="ibtn sm" data-aiclose>✕</button></div>
-      <div class="apnum"><b>${A.on ? bn(left) : '—'}</b><small>/ ${bn(A.limit)} আজ বাকি</small></div>
+      <div class="apnum"><b>${A.on ? bn(left) : '—'}</b><small>/ ${bn(A.limit)} বাকি</small></div>
       <div class="meter"><i style="width:${pct}%"></i></div>
       <p class="aplv ${lv}">${msg}</p>
       <div class="apgrid"><div><b>${A.text || 0}</b><small>📝 লেখা</small></div><div><b>${A.img || 0}</b><small>🎨 ছবি</small></div><div><b>${A.chat || 0}</b><small>💬 চ্যাট উত্তর</small></div></div>
-      <p class="muted small">আবার ফ্রি ${bn(A.limit)} আসবে ${resetIn()} পর (সকাল ৬টায়)</p>
+      <p class="muted small">গত ২৪ ঘণ্টার হিসাব। খরচের ২৪ ঘণ্টা পর ক্রেডিট নিজে থেকে ফিরে আসে</p>
       <div class="row" style="margin-top:8px"><button class="btn sm primary" data-go="assistant">✨ পোস্টার বানাও</button><button class="btn sm" data-go="training">🎓 শেখাও</button><button class="btn sm" data-go="aicredit">বিস্তারিত</button></div>`;
   }
   async function refresh() {

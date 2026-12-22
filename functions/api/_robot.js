@@ -19,7 +19,7 @@ export const aiOut = r => { const v = r && (r.response ?? (r.choices && r.choice
 const IMG_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const IMG_PRO = '@cf/black-forest-labs/flux-2-klein-4b'; // FLUX.2 [klein]: far more realistic light and materials, still cheap (about 150 neurons a picture)
 const JUDGE_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
-export const AI_DAILY = 10000;
+export const AI_DAILY = 9000; // Cloudflare gives 10,000 free neurons; stopping at 9,000 avoids its long block
 
 const J = async (env, k, d) => { try { return JSON.parse(await env.DATA.get(k) || 'null') ?? d; } catch (e) { return d; } };
 const P = (env, k, v) => env.DATA.put(k, JSON.stringify(v));
@@ -139,39 +139,46 @@ function caption(p, S, origin, head, body = '') {
     .filter(l => l != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
-// AI credit counter. Kept in D1 when the shop has it (KV allows only ~1000 writes a day), otherwise in KV.
+// AI credit counter: neurons per hour in D1, summed over the last 24 hours. The dashboard counts per UTC day, but once the
+// free 10,000 is passed Cloudflare keeps refusing (error 4006) well after midnight UTC, about 24 hours after the use.
+// So we stay below the limit on a rolling 24-hour count (AI_DAILY leaves a margin for calls that run at the same time).
 let USE_T = false;
-async function useDb(env) { if (!env.DB) return null; if (!USE_T) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_use (day TEXT PRIMARY KEY, j TEXT)').run(); USE_T = true; } return env.DB; }
-async function putUse(env, day, u) {
-  try { const d = await useDb(env); if (d) { await d.prepare('INSERT OR REPLACE INTO ai_use (day, j) VALUES (?, ?)').bind(day, JSON.stringify(u)).run(); return; } } catch (e) {}
-  try { await env.DATA.put('ai:use:' + day, JSON.stringify(u), { expirationTtl: 40 * 86400 }); } catch (e) {}
-}
-async function rowUse(env, day) {
-  try { const d = await useDb(env); if (d) { const r = await d.prepare('SELECT j FROM ai_use WHERE day = ?').bind(day).first(); if (r) return JSON.parse(r.j); } } catch (e) {}
-  return J(env, 'ai:use:' + day, null);
-}
-const utcDay = () => new Date().toISOString().slice(0, 10); // Cloudflare's free allowance is counted per UTC day
-async function rawUse(env) {
-  const u = await rowUse(env, utcDay()) || { n: 0, text: 0, img: 0 };
-  if (u.full) { u.n = (u.text || 0) * 140 + (u.chat || 0) * 60 + (u.i18n || 0) * 60 + (u.img || 0) * 110; delete u.full; } // rows an older build marked "full" for the whole day
-  return u;
-}
+async function useDb(env) { if (!env.DB) return null; if (!USE_T) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_hour (h INTEGER, kind TEXT, n REAL, c INTEGER, PRIMARY KEY (h, kind))').run(); USE_T = true; } return env.DB; }
+const HOUR = 3600e3, kvDay = () => 'ai:use:' + new Date().toISOString().slice(0, 10);
 export async function addUse(env, neurons, kind) {
-  const u = await rawUse(env);
+  try {
+    const d = await useDb(env);
+    if (d) { await d.prepare('INSERT INTO ai_hour (h, kind, n, c) VALUES (?, ?, ?, 1) ON CONFLICT(h, kind) DO UPDATE SET n = n + excluded.n, c = c + 1').bind(Math.floor(Date.now() / HOUR), kind, +neurons || 0).run(); return; }
+  } catch (e) {}
+  const u = await J(env, kvDay(), { n: 0, text: 0, img: 0 });
   u.n = Math.round((u.n + neurons) * 10) / 10; u[kind] = (u[kind] || 0) + 1;
-  await putUse(env, utcDay(), u);
-  return u;
+  try { await P2(env, kvDay(), u); } catch (e) {}
 }
-// Cloudflare refused a call because the free daily allowance is used up (error 4006). Its reset can lag behind midnight UTC,
-// so pause every AI feature for 30 minutes and then try again, rather than writing off the whole day.
+const P2 = (env, k, v) => env.DATA.put(k, JSON.stringify(v), { expirationTtl: 40 * 86400 });
+// neurons per million tokens [input, output], from Cloudflare's pricing page (December 2026)
+const RATES = { 'gemma-4-26b-a4b-it': [9091, 27273], 'llama-3.3-70b-instruct-fp8-fast': [26668, 204805], 'llama-4-scout-17b-16e-instruct': [24545, 77273], 'mistral-small-3.1-24b-instruct': [31876, 50488] };
+export const textCost = (model, usage, inTok, outTok) => {
+  const [i, o] = RATES[String(model).split('/').pop()] || [31876, 204805], u = usage || {};
+  return ((u.prompt_tokens || inTok) * i + (u.completion_tokens || outTok) * o) / 1e6;
+};
+// Cloudflare refused a call (error 4006): pause every AI feature for 30 minutes, then try again.
 export async function aiQuotaHit(env, e) {
   if (!/4006|daily free allocation/i.test(String((e && e.message) || e))) return false;
-  await putUse(env, 'pause', { until: Date.now() + 30 * 60e3 });
+  try { const d = await useDb(env); if (d) await d.prepare("INSERT OR REPLACE INTO ai_hour (h, kind, n, c) VALUES (0, 'pause', ?, 0)").bind(Date.now() + 30 * 60e3).run(); } catch (x) {}
   return true;
 }
 export async function getUse(env) {
-  const [u, p] = await Promise.all([rawUse(env), env.DB ? rowUse(env, 'pause') : null]);
-  return p && p.until > Date.now() ? { ...u, n: Math.max(u.n, AI_DAILY), paused: p.until } : u;
+  try {
+    const d = await useDb(env);
+    if (d) {
+      const { results } = await d.prepare("SELECT kind, SUM(n) AS n, SUM(c) AS c FROM ai_hour WHERE h > ? OR kind = 'pause' GROUP BY kind").bind(Math.floor(Date.now() / HOUR) - 25).all();
+      const u = { n: 0, text: 0, img: 0 };
+      for (const r of results || []) { if (r.kind === 'pause') { if (r.n > Date.now()) u.paused = r.n; } else { u.n += r.n; u[r.kind] = r.c; } }
+      u.n = Math.round(u.n * 10) / 10; if (u.paused) u.n = Math.max(u.n, AI_DAILY);
+      return u;
+    }
+  } catch (e) {}
+  return J(env, kvDay(), { n: 0, text: 0, img: 0 });
 }
 
 export async function aiCopy(env, p, S, origin, opts = {}) {
@@ -200,7 +207,7 @@ Return JSON with keys:
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 350, temperature: 0.8 });
       const out = aiOut(r);
-      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 450) * 31371 + (u.completion_tokens || 250) * 50560) / 1e6, 'text');
+      await addUse(env, textCost(m, r.usage, 450, 250), 'text');
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       if (!js.head) continue;
       const cut = (s, n) => String(s || '').replace(/["“”]/g, '').trim().slice(0, n);
@@ -369,7 +376,7 @@ Return JSON: {"layout": "stage" | "split" | "hero", "mood": "light" | "deep" | "
   for (const m of TEXT_MODELS.slice(0, 2)) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 400, temperature: 0.9 });
-      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 500) * 31371 + (u.completion_tokens || 250) * 50560) / 1e6, 'text');
+      await addUse(env, textCost(m, r.usage, 500, 250), 'text');
       const out = aiOut(r);
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       const scenes = (Array.isArray(js.scenes) ? js.scenes : []).map(x => String(x).replace(/[^\w ,.'&-]/g, ' ').trim().slice(0, 260)).filter(x => x.length > 12).slice(0, n);
@@ -428,7 +435,7 @@ export async function judgeDrafts(env, previews) {
   for (const m of JUDGE_MODELS) {
     try {
       const r = await env.AI.run(m, { messages: [{ role: 'user', content }], max_tokens: 160, temperature: 0.2 });
-      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 3000) * 24545 + (u.completion_tokens || 80) * 77273) / 1e6, 'text');
+      await addUse(env, textCost(m, r.usage, 3000, 80), 'text');
       const out = aiOut(r);
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
       let best = Number.isInteger(js.best) ? js.best : -1;

@@ -2,7 +2,7 @@
    Uses the helpers defined in app.js (VIEWS, MOUNT, ST, api, stat, ...) and the shared PosterEngine. */
 'use strict';
 (function () {
-  const WEB_BUILD = '3.9';
+  const WEB_BUILD = '4.0';
   const fbExp = x => x === 0 ? '♾️ মেয়াদ: চিরস্থায়ী, আর কখনো টোকেন বসাতে হবে না' : x ? '⏳ মেয়াদ শেষ: ' + new Date(x * 1000).toLocaleString('bn-BD') : 'মেয়াদ: "সংযোগ পরীক্ষা" চাপলে দেখাবে';
   const PE = () => window.PosterEngine;
   const DAY = 864e5;
@@ -287,7 +287,7 @@
   const AS = { pid: '', style: 'auto', size: 'portrait', n: 3, aiText: true, aiBg: false, scene: '', note: '', out: [] };
   VIEWS.assistant = async arg => {
     if (arg) AS.pid = arg;
-    let ai = { on: false, used: 0, limit: 10000 }; try { ai = await api('ai?cuts=1'); AS.cuts = ai.cuts || {}; } catch (e) {}
+    let ai = { on: false, used: 0, limit: 9000 }; try { ai = await api('ai?cuts=1'); AS.cuts = ai.cuts || {}; } catch (e) {}
     AS.ai = ai;
     const stock = ST.products.filter(p => p.stock !== false && p.image && +p.price > 0);
     if (!AS.pid || !ST.products.find(p => p.id === AS.pid)) AS.pid = (stock.find(p => p.featured) || stock[0] || {}).id || '';
@@ -314,7 +314,7 @@
           <button class="btn primary wide" id="asGo" style="margin-top:14px">✨ পোস্টার বানাও</button>
           <button class="btn wide oneclick" id="asOne" style="margin-top:8px">⚡ এক ক্লিকে ৪টা প্রিমিয়াম পোস্টার</button>
           <p class="muted small" style="margin-top:6px">এক ক্লিকে: AI লেখা + ${ai.on ? 'AI দৃশ্য + ' : ''}৪টা ভিন্ন স্টাইল। কোনো পোস্টারে দাম থাকবে না।</p>
-          <p class="muted small" style="margin-top:8px">আজকের ফ্রি AI ক্রেডিট: ${Math.max(0, Math.round(ai.limit - ai.used)).toLocaleString('en-IN')} / ${ai.limit.toLocaleString('en-IN')}</p>
+          <p class="muted small" style="margin-top:8px">ফ্রি AI ক্রেডিট বাকি: ${Math.max(0, Math.round(ai.limit - ai.used)).toLocaleString('en-IN')} / ${ai.limit.toLocaleString('en-IN')}</p>
         </div>
       </div>
       <div><div class="card"><h3>🖼️ ফলাফল <span class="r">পছন্দেরটা পোস্ট বা ডাউনলোড করুন</span></h3><div class="out" id="asOut">${AS.out.length ? '' : empty('🎨', 'বাম পাশে প্রোডাক্ট আর স্টাইল বেছে "পোস্টার বানাও" চাপুন')}</div></div></div>
@@ -383,13 +383,13 @@
 
   /* =================== AI CREDIT =================== */
   VIEWS.aicredit = async () => {
-    let a = { on: false, used: 0, text: 0, img: 0, limit: 10000 }; try { a = await api('ai'); } catch (e) {}
+    let a = { on: false, used: 0, text: 0, img: 0, limit: 9000 }; try { a = await api('ai'); } catch (e) {}
     const left = Math.max(0, a.limit - a.used), pct = Math.min(100, a.used / a.limit * 100);
-    return `<div class="grid g4">${stat('⚡', Math.round(a.used), 'আজ খরচ হয়েছে', '#d946ef')}${stat('💳', Math.round(left), 'আজ বাকি (ফ্রি)', 'var(--teal)')}${stat('📝', a.text, 'AI লেখা', 'var(--vio)')}${stat('🎨', a.img, 'AI ছবি', 'var(--gold)')}</div>
-    <div class="card"><h3>🧠 আজকের ফ্রি AI ক্রেডিট <span class="r">${a.on ? '<span class="tag t-delivered">AI চালু</span>' : '<span class="tag t-rejected">AI জোড়া হয়নি</span>'}</span></h3>
+    return `<div class="grid g4">${stat('⚡', Math.round(a.used), '২৪ ঘণ্টায় খরচ', '#d946ef')}${stat('💳', Math.round(left), 'এখন বাকি (ফ্রি)', 'var(--teal)')}${stat('📝', a.text, 'AI লেখা', 'var(--vio)')}${stat('🎨', a.img, 'AI ছবি', 'var(--gold)')}</div>
+    <div class="card"><h3>🧠 ফ্রি AI ক্রেডিট (২৪ ঘণ্টা) <span class="r">${a.on ? '<span class="tag t-delivered">AI চালু</span>' : '<span class="tag t-rejected">AI জোড়া হয়নি</span>'}</span></h3>
       <div class="meter"><i style="width:${pct}%"></i></div>
-      <div class="between" style="margin-top:8px"><small class="muted">${Math.round(a.used).toLocaleString('en-IN')} / ${a.limit.toLocaleString('en-IN')} ক্রেডিট (Cloudflare "Neurons")</small><small class="muted">প্রতিদিন সকাল ৬টায় আবার ১০,০০০ ফ্রি</small></div>
-      <div class="robo-steps"><div><b>📝 একটা AI লেখা</b><p class="muted small" style="margin-top:4px">প্রায় ২০-৪০ ক্রেডিট</p></div><div><b>🎨 একটা AI দৃশ্য ছবি</b><p class="muted small" style="margin-top:4px">প্রায় ৭৭ ক্রেডিট</p></div><div><b>🦾 রোবটের এক দিন</b><p class="muted small" style="margin-top:4px">৪টা পোস্ট মিলিয়ে ২০০-৩০০ ক্রেডিট, মানে ফ্রি লিমিটের অনেক নিচে</p></div><div><b>🛟 লিমিট শেষ হলে</b><p class="muted small" style="margin-top:4px">টাকা কাটবে না, রোবট নিজে টেমপ্লেট লেখায় চলে যাবে</p></div></div>
+      <div class="between" style="margin-top:8px"><small class="muted">${Math.round(a.used).toLocaleString('en-IN')} / ${a.limit.toLocaleString('en-IN')} ক্রেডিট (Cloudflare "Neurons")</small><small class="muted">খরচের ২৪ ঘণ্টা পর ক্রেডিট ফিরে আসে</small></div>
+      <div class="robo-steps"><div><b>📝 একটা AI লেখা</b><p class="muted small" style="margin-top:4px">প্রায় ২০-৪০ ক্রেডিট</p></div><div><b>🎨 একটা AI দৃশ্য ছবি</b><p class="muted small" style="margin-top:4px">প্রায় ৭৭ ক্রেডিট</p></div><div><b>🦾 রোবটের এক দিন</b><p class="muted small" style="margin-top:4px">AI ডিজাইনার পোস্টারে ৪টা মিলিয়ে প্রায় ২,০০০ ক্রেডিট, মানে ফ্রি লিমিটের অনেক নিচে</p></div><div><b>🛟 লিমিট শেষ হলে</b><p class="muted small" style="margin-top:4px">টাকা কাটবে না, রোবট নিজে টেমপ্লেট লেখায় চলে যাবে</p></div></div>
     </div>
     ${a.on ? '' : `<div class="note">AI চালু করতে Cloudflare Pages প্রজেক্টের Settings → Bindings-এ একটা "Workers AI" বাইন্ডিং (নাম <b>AI</b>) যোগ করতে হবে। এটা ফ্রি; Claude আপনার কম্পিউটারের Chrome থেকে করে দিতে পারে।</div>`}`;
   };

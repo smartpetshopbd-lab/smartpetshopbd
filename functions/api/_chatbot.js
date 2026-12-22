@@ -1,7 +1,7 @@
 // Website chat auto-reply. AI (Cloudflare Workers AI) answers first; when AI is off or today's free
 // credits are nearly used up, the "robot" answers from built-in rules + the owner's own Q&A list
 // (admin → AI প্রশিক্ষণ, stored in KV ai:train).
-import { siteData, addUse, getUse, AI_DAILY, PUBLIC, aiOut } from './_robot.js';
+import { siteData, addUse, getUse, AI_DAILY, PUBLIC, aiOut, textCost, aiQuotaHit } from './_robot.js';
 
 const J = async (env, k, d) => { try { return JSON.parse(await env.DATA.get(k) || 'null') ?? d; } catch (e) { return d; } };
 export const TRAIN_DEF = {
@@ -99,9 +99,9 @@ ${train.extra ? 'MORE FROM THE OWNER:\n' + String(train.extra).slice(0, 1500) + 
     try {
       const r = await env.AI.run(m, { messages, max_tokens: 260, temperature: 0.4 });
       const out = String(aiOut(r) || '').replace(/^"|"$/g, '').trim();
-      const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 900) * 31371 + (u.completion_tokens || 120) * 50560) / 1e6, 'chat');
+      await addUse(env, textCost(m, r.usage, 900, 120), 'chat');
       if (out.length > 1) return out.slice(0, 900);
-    } catch (e) { /* next model */ }
+    } catch (e) { if (await aiQuotaHit(env, e)) break; /* next model */ }
   }
   return '';
 }
