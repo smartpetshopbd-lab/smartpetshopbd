@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ ok: true, due: false, why: 'no D1' });
   if (new URL(request.url).searchParams.get('log') === '1') { // for the workflow's debug output
     let probe = 'no AI'; if (env.AI) { try { await env.AI.run('@cf/google/gemma-4-26b-a4b-it', { messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }); probe = 'ok'; } catch (e) { probe = String(e.message || e).slice(0, 160); } }
-    let use = []; try { use = ((await env.DB.prepare('SELECT day, j FROM ai_use ORDER BY day DESC LIMIT 5').all()).results || []).map(r => r.day + ' ' + r.j); } catch (e) {}
+    let use = []; try { use = ((await env.DB.prepare('SELECT h, kind, n, c FROM ai_hour ORDER BY h DESC LIMIT 12').all()).results || []).map(r => new Date(r.h * 3600e3).toISOString().slice(5, 13) + ' ' + r.kind + ' ' + Math.round(r.n) + ' x' + r.c); } catch (e) {}
     return json({ ok: true, ai: { probe, use }, log: await getLog(env, 40) });
   }
   const cfg = await getCCfg(env), draft = new URL(request.url).searchParams.get('draft') === '1';

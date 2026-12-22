@@ -3,7 +3,7 @@
 // Facts only come from Wikipedia articles and every post keeps its source links. The AI never invents facts:
 // quotes it uses must really appear in the source text, and a second model checks the finished post against it.
 // Storage: D1 (binding DB) for posts, log and used topics; KV only for the settings.
-import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut, aiQuotaHit } from './_robot.js';
+import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut, aiQuotaHit, textCost } from './_robot.js';
 
 export const CCFG_DEF = { on: false, perDay: 2, times: ['12:30', '20:00', '22:00'], fb: true, kinds: ['day', 'story', 'myth', 'science', 'fun', 'animal'] };
 const UA = { 'user-agent': 'SmartPetShopBD-ContentStudio/1.0 (https://smartpetshopbd.pages.dev; contact via site)' };
@@ -112,7 +112,7 @@ export async function pickTopic(env, cfg, want) {
 function parseJson(out) { const s = typeof out === 'string' ? out : JSON.stringify(out || ''); return JSON.parse((s.match(/\{[\s\S]*\}/) || ['{}'])[0]); }
 async function runText(env, model, messages, max = 1400, temperature = 0.7) {
   const r = await env.AI.run(model, { messages, max_tokens: max, temperature });
-  const u = r.usage || {}; await addUse(env, ((u.prompt_tokens || 3000) * 31371 + (u.completion_tokens || 900) * 50560) / 1e6, 'text');
+  await addUse(env, textCost(model, r.usage, 3000, 900), 'text');
   return aiOut(r);
 }
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -191,12 +191,12 @@ async function picture(env, src, w) {
 /* ---------- the whole pipeline: topic -> research -> write -> check -> picture -> draft ---------- */
 export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
   if (!env.AI) throw new Error('Workers AI নেই');
-  if ((await getUse(env)).n > AI_DAILY * 0.85) throw new Error('আজকের AI ক্রেডিট প্রায় শেষ, কাল আবার');
+  if ((await getUse(env)).n > AI_DAILY * 0.85) throw new Error('গত ২৪ ঘণ্টার ফ্রি AI ক্রেডিট প্রায় শেষ, ক্রেডিট ফিরলে আবার');
   const id = 'c' + Date.now().toString(36);
   await log(env, id, '🧭', `নতুন পোস্টের কাজ শুরু (${by})`);
   const quota = async key => { // give the topic back and stop: nothing more can be written today
     try { await (await db(env)).prepare('DELETE FROM content_used WHERE k = ?').bind(key).run(); } catch (e) {}
-    await log(env, id, '⏳', 'আজকের ফ্রি AI কোটা (দিনে ১০,০০০) শেষ, Cloudflare এখন আর AI চালাতে দিচ্ছে না। কোটা ফিরলেই নিজে থেকে আবার চেষ্টা হবে');
+    await log(env, id, '⏳', 'ফ্রি AI কোটা আপাতত বন্ধ (Cloudflare)। কোটা ফিরলেই নিজে থেকে আবার চেষ্টা হবে');
     throw Object.assign(new Error('ফ্রি AI কোটা শেষ, কোটা ফিরলে আবার চেষ্টা হবে'), { quota: true });
   };
   for (let attempt = 0, tries = 0; attempt < 3 && tries < 9; tries++) {

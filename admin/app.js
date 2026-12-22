@@ -125,7 +125,7 @@ const SECTIONS = [
     ['content', '📰', 'AI কনটেন্ট স্টুডিও', 'ভাইরাল গল্প ও তথ্য পোস্ট, AI নিজে রিসার্চ করে', 'linear-gradient(135deg,#f97316,#db2777)'],
     ['assistant', '🤖', 'AI পোস্টার স্টুডিও', 'প্রোডাক্ট বেছে AI দিয়ে পোস্টার', 'linear-gradient(135deg,#a3e635,#22c55e)'],
     ['training', '🎓', 'AI প্রশিক্ষণ', 'চ্যাটের উত্তর আর পোস্টারের স্টাইল শেখান', 'linear-gradient(135deg,#f59e0b,#ec4899)'],
-    ['aicredit', '🧠', 'AI ক্রেডিট', 'আজকের ফ্রি ১০,০০০ ক্রেডিট', 'linear-gradient(135deg,#d946ef,#ec4899)'],
+    ['aicredit', '🧠', 'AI ক্রেডিট', '২৪ ঘণ্টার ফ্রি ক্রেডিটের হিসাব', 'linear-gradient(135deg,#d946ef,#ec4899)'],
   ]],
   ['সিস্টেম', [
     ['health', '💓', 'হেলথ ও স্পিড', 'সাইট ঠিক চলছে কিনা', 'linear-gradient(135deg,#c084fc,#7c3aed)'],
