@@ -196,8 +196,8 @@ export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
   await log(env, id, '🧭', `নতুন পোস্টের কাজ শুরু (${by})`);
   const quota = async key => { // give the topic back and stop: nothing more can be written today
     try { await (await db(env)).prepare('DELETE FROM content_used WHERE k = ?').bind(key).run(); } catch (e) {}
-    await log(env, id, '⏳', 'আজকের ফ্রি AI কোটা (দিনে ১০,০০০) শেষ। বাংলাদেশ সময় সকাল ৬টায় নতুন কোটা আসে, তখন নিজে থেকে আবার চেষ্টা হবে');
-    throw new Error('আজকের ফ্রি AI কোটা শেষ, সকাল ৬টার পর আবার চেষ্টা হবে');
+    await log(env, id, '⏳', 'আজকের ফ্রি AI কোটা (দিনে ১০,০০০) শেষ, Cloudflare এখন আর AI চালাতে দিচ্ছে না। কোটা ফিরলেই নিজে থেকে আবার চেষ্টা হবে');
+    throw Object.assign(new Error('ফ্রি AI কোটা শেষ, কোটা ফিরলে আবার চেষ্টা হবে'), { quota: true });
   };
   for (let attempt = 0, tries = 0; attempt < 3 && tries < 9; tries++) {
     const topic = await pickTopic(env, cfg, want);

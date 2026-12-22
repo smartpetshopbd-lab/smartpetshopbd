@@ -9,7 +9,11 @@ import { getCCfg, getState, saveState, dueSlot, makeDraft, setCard, publishPost,
 export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
   if (!env.DB) return json({ ok: true, due: false, why: 'no D1' });
-  if (new URL(request.url).searchParams.get('log') === '1') return json({ ok: true, log: await getLog(env, 40) }); // for the workflow's debug output
+  if (new URL(request.url).searchParams.get('log') === '1') { // for the workflow's debug output
+    let probe = 'no AI'; if (env.AI) { try { await env.AI.run('@cf/meta/llama-3.2-1b-instruct', { prompt: 'hi', max_tokens: 1 }); probe = 'ok'; } catch (e) { probe = String(e.message || e).slice(0, 160); } }
+    let use = []; try { use = ((await env.DB.prepare('SELECT day, j FROM ai_use ORDER BY day DESC LIMIT 5').all()).results || []).map(r => r.day + ' ' + r.j); } catch (e) {}
+    return json({ ok: true, ai: { probe, use }, log: await getLog(env, 40) });
+  }
   const cfg = await getCCfg(env), draft = new URL(request.url).searchParams.get('draft') === '1';
   let slot = null, prep = false;
   if (!draft && !cfg.on) {
@@ -28,7 +32,10 @@ export async function onRequestGet({ request, env }) {
   try {
     const post = await makeDraft(env, cfg, { by: draft || prep ? 'AI (আগাম ড্রাফট)' : 'AI (অটো)' });
     return json({ ok: true, due: true, slot, publish: !draft && !prep, post });
-  } catch (e) { return json({ ok: true, due: false, why: String(e.message || e) }); }
+  } catch (e) {
+    if (prep && e.quota) { const st = await getState(env); st.prep = Math.max(0, (st.prep || 1) - 1); st.prepT = Date.now() - 75 * 60e3; await saveState(env, st); } // not a real try: look again in ~25 minutes
+    return json({ ok: true, due: false, why: String(e.message || e) });
+  }
 }
 export async function onRequestPost({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);

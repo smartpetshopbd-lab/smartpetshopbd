@@ -17,7 +17,7 @@ for (let i = 0; i < Math.max(1, DRAFTS); i++) {
   console.log('plan:', JSON.stringify({ due: j.due, why: j.why, slot: j.slot, title: j.post && j.post.title, topic: j.post && j.post.topic }));
   if (j.due) jobs.push(j);
 }
-if (!jobs.length) { if (DRAFTS) { try { const l = await call('GET', '?log=1'); console.log((l.log || []).slice(0, 25).map(x => new Date(x.t).toISOString().slice(11, 19) + ' ' + x.icon + ' ' + x.text).join('\n')); } catch (e) {} } process.exit(0); }
+if (!jobs.length) { if (DRAFTS) { try { const l = await call('GET', '?log=1'); console.log('ai:', JSON.stringify(l.ai)); console.log((l.log || []).slice(0, 25).map(x => new Date(x.t).toISOString().slice(11, 19) + ' ' + x.icon + ' ' + x.text).join('\n')); } catch (e) {} } process.exit(0); }
 let page, browser;
 try {
   execSync('npm i --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium && sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null', { stdio: 'inherit' });
