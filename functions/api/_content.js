@@ -3,7 +3,7 @@
 // Facts only come from Wikipedia articles and every post keeps its source links. The AI never invents facts:
 // quotes it uses must really appear in the source text, and a second model checks the finished post against it.
 // Storage: D1 (binding DB) for posts, log and used topics; KV only for the settings.
-import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut, aiQuotaHit, textCost } from './_robot.js';
+import { addUse, getUse, AI_DAILY, saveImage, fbPost, PUBLIC, aiOut, aiQuotaHit, textCost, textArgs } from './_robot.js';
 
 export const CCFG_DEF = { on: false, perDay: 2, times: ['12:30', '20:00', '22:00'], fb: true, kinds: ['day', 'story', 'myth', 'science', 'fun', 'animal'] };
 const UA = { 'user-agent': 'SmartPetShopBD-ContentStudio/1.0 (https://smartpetshopbd.pages.dev; contact via site)' };
@@ -111,43 +111,51 @@ export async function pickTopic(env, cfg, want) {
 /* ---------- writing + checking ---------- */
 function parseJson(out) { const s = typeof out === 'string' ? out : JSON.stringify(out || ''); return JSON.parse((s.match(/\{[\s\S]*\}/) || ['{}'])[0]); }
 async function runText(env, model, messages, max = 1400, temperature = 0.7) {
-  const r = await env.AI.run(model, { messages, max_tokens: max, temperature });
+  const r = await env.AI.run(model, textArgs(model, messages, max, temperature));
   await addUse(env, textCost(model, r.usage, 3000, 900), 'text');
   return aiOut(r);
 }
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export async function writePost(env, topic, src) {
-  const sys = `You are the head writer of a hugely popular Bangladeshi Facebook page about cats and pets (run by Smart Pet Shop BD). You turn real, verified facts into gripping, emotional, shareable Bangla posts that people read to the end, react to and share.
-Style: natural, warm, conversational standard Bangla (not a translation), short paragraphs of 1-3 lines, a curiosity hook first line, story-telling with suspense, 3-6 fitting emojis, ending with a question that makes people comment. 150-260 words.
+  const sys = `You are the head writer of a hugely popular Bangladeshi Facebook page about cats and pets. You turn real, verified facts into gripping stories in Bangla that people read to the last line and share.
+How to write:
+- Think in Bangla. Write the way a gifted Bangladeshi storyteller talks to a friend: চলিত ভাষা, short lively sentences, vivid scenes. Never sound translated or like an encyclopedia.
+- First line: a hook that opens a question or a surprise from the story itself. Never start with "আপনি কি জানেন" or "একটি".
+- Then tell the story in order, with concrete details from the SOURCE: who, where, when, what happened, the turning point. Build suspense, then the emotional peak.
+- 6 to 9 short paragraphs of 1-3 sentences, separated by a blank line. 160 to 260 words in total. Shorter posts are rejected.
+- For an animal write সে / তার / ওর, never এটি. 3 to 6 emojis, placed naturally inside the text, not piled up at the end.
+- Last line: one warm question that makes people tell about their own cat or pet.
+- Write foreign names the way they sound in Bangla and give the original spelling in brackets once. Say which country a place is in only if the SOURCE says it.
 Absolute rules:
-- Use ONLY facts from the SOURCE text. Never invent names, dates, numbers, places or events. If the source is unsure ("legend says", "reportedly"), say so in the post.
-- Do not present myths or folklore as true; say it is a belief/legend.
-- No medical advice beyond what the source says, no selling, no prices, no shop promotion in the story.
-- Keep names of people, cats and places in their usual form (Bangla script is fine) and dates correct.
+- Use ONLY facts from the SOURCE. Never invent names, dates, numbers, places, feelings of real people or events. If the SOURCE says a legend, belief or report, say so in the post ("লোককথা বলে", "কথিত আছে").
+- No medical advice beyond the SOURCE, no selling, no prices, no shop promotion.
 Reply with JSON only.`;
-  const dayLine = topic.day ? `Today is ${topic.day.en} (${topic.day.bn}). ${topic.day.note || ''} Make the post about this day and use the source for facts.\n` : '';
+  const dayLine = topic.day ? `Today is ${topic.day.en} (${topic.day.bn}). ${topic.day.note || ''} Make the post about this day and use the SOURCE for facts.\n` : '';
   const user = `${dayLine}Post type: ${KIND_BN[topic.kind]}
 SOURCE (Wikipedia: ${src.title}):
 """${src.text.slice(0, 7000)}"""
+Pick the ONE most surprising or touching thread in the SOURCE and tell that, instead of summarising everything.
 Return JSON:
-{"title": "card headline in Bangla, max 38 characters, a viral curiosity hook; you may split it into two parts with | (second part highlighted)",
+{"title": "headline for the photo card in Bangla: a concrete, surprising hook from this story in two parts split by | (second part is highlighted), max 40 characters in total, no generic words like রহস্য or বিস্ময়কর",
  "kicker": "tiny Bangla label, max 16 characters",
- "post": "the full Facebook post in Bangla (hook first line, story, ending question)",
- "hashtags": ["5 short hashtags, Bangla or English, without spaces"],
+ "post": "the full Facebook post in Bangla, paragraphs separated by \\n\\n",
+ "hashtags": ["5 short hashtags people really use, Bangla or English, without spaces"],
  "facts": [{"bn": "a key fact used in the post, in Bangla", "quote": "the exact English sentence or phrase from the SOURCE that proves it (copied word for word)"}],
- "img": "an English prompt for a cinematic, photorealistic, emotional illustration of the story's main scene (no text, no letters, no logos)"}
+ "img": "an English prompt for a cinematic, photorealistic, emotional picture of the story's main scene (no text, no letters, no logos)"}
 Give 3 to 5 facts.`;
   let last = null; const errs = [];
   for (const m of WRITE_MODELS) {
     try {
       const js = parseJson(await runText(env, m, [{ role: 'system', content: sys }, { role: 'user', content: user }]));
-      if (!js.post || !js.title || !/[\u0980-\u09FF]/.test(js.post)) continue;
+      const name = m.split('/').pop(), words = String(js.post || '').trim().split(/\s+/).length;
+      if (!js.post || !js.title || !/[\u0980-\u09FF]/.test(js.post)) { errs.push(name + ': no post in the answer'); continue; }
+      if (words < 110) { errs.push(name + ': only ' + words + ' words'); continue; }
       const facts = (Array.isArray(js.facts) ? js.facts : []).slice(0, 6).map(f => ({ bn: String(f.bn || '').slice(0, 200), quote: String(f.quote || '').slice(0, 400) }));
       const srcN = norm(src.text);
       facts.forEach(f => { const q = norm(f.quote); f.ok = q.length > 12 && (srcN.includes(q) || q.split(' ').filter(w => w.length > 3).filter(w => srcN.includes(w)).length >= 0.85 * q.split(' ').filter(w => w.length > 3).length); });
       last = { model: m, title: String(js.title).replace(/["“”]/g, '').slice(0, 48), kicker: String(js.kicker || KIND_BN[topic.kind]).slice(0, 22), post: String(js.post).trim().slice(0, 3000),
         hashtags: (Array.isArray(js.hashtags) ? js.hashtags : []).map(h => '#' + String(h).replace(/^#/, '').replace(/\s+/g, '')).slice(0, 6), facts, img: String(js.img || '').slice(0, 600) };
-      if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return last;
+      if (facts.length >= 2 && facts.filter(f => f.ok).length >= Math.ceil(facts.length * 0.6)) return { ...last, skipped: errs.join(' · ') };
       errs.push(m.split('/').pop() + ': ' + facts.filter(f => f.ok).length + '/' + facts.length + ' quotes matched');
     } catch (e) { if (await aiQuotaHit(env, e)) return { fail: 'quota', quota: true }; errs.push(m.split('/').pop() + ': ' + String(e.message || e).slice(0, 220)); }
   }
@@ -156,13 +164,13 @@ Give 3 to 5 facts.`;
 }
 // a second model reads the post next to the source and lists anything that is not supported
 export async function checkPost(env, w, src) {
-  const msg = `You are a strict fact-checker. Compare the Bangla Facebook post with the SOURCE. List every claim in the post (names, numbers, dates, events) that is NOT supported by the SOURCE, and myths stated as facts. Ignore style, emojis, opinions and the closing question.
+  const msg = `You are a strict fact-checker. Compare the Bangla Facebook post with the SOURCE. List every claim in the post (names, numbers, dates, events) that is NOT supported by the SOURCE, and myths stated as facts. Ignore style, emojis, opinions, the closing question, and facts the post leaves out (that is not a problem).
 SOURCE:
 """${src.text.slice(0, 6000)}"""
 POST:
 """${w.post}"""
 Reply with JSON only: {"ok": true or false, "score": 1-10 accuracy, "problems": ["short English description", ...]}`;
-  for (const m of CHECK_MODELS) {
+  for (const m of CHECK_MODELS.filter(x => x !== w.model)) { // never the model that wrote it
     try { const js = parseJson(await runText(env, m, [{ role: 'user', content: msg }], 400, 0.1)); if (typeof js.ok === 'boolean' || js.score) return { ok: js.ok !== false && (+js.score || 10) >= 7, score: +js.score || null, problems: (js.problems || []).slice(0, 5).map(String), model: m }; } catch (e) { if (await aiQuotaHit(env, e)) return { ok: false, quota: true, problems: [] }; }
   }
   return { ok: true, score: null, problems: [], model: 'unavailable' };
@@ -211,7 +219,7 @@ export async function makeDraft(env, cfg, { want, by = 'AI' } = {}) {
     const w = await writePost(env, topic, src);
     if (w && w.quota) await quota(topic.key);
     if (!w || w.fail) { await log(env, id, '↩️', 'লেখা উৎসের সাথে মিলল না, অন্য বিষয় দেখছি (' + (w ? w.fail : '') + ')'); continue; }
-    await log(env, id, '✍️', `পোস্ট লেখা হলো (${w.model.split('/').pop()}) · ${w.facts.filter(f => f.ok).length}/${w.facts.length}টা তথ্য উৎসের লাইনের সাথে হুবহু মিলেছে`);
+    await log(env, id, '✍️', `পোস্ট লেখা হলো (${w.model.split('/').pop()}) · ${w.facts.filter(f => f.ok).length}/${w.facts.length}টা তথ্য উৎসের লাইনের সাথে হুবহু মিলেছে${w.skipped ? ' (বাদ: ' + w.skipped + ')' : ''}`);
     let chk = await checkPost(env, w, src);
     if (chk.quota) await quota(topic.key);
     await log(env, id, chk.ok ? '✅' : '🛑', chk.ok ? `ফ্যাক্ট-চেক পাস${chk.score ? ' · নির্ভুলতা ' + chk.score + '/10' : ''}` : 'ফ্যাক্ট-চেকে সমস্যা: ' + chk.problems.join('; '));

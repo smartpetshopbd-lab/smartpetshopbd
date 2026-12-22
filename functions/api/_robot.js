@@ -144,6 +144,10 @@ function caption(p, S, origin, head, body = '') {
 // So we stay below the limit on a rolling 24-hour count (AI_DAILY leaves a margin for calls that run at the same time).
 let USE_T = false;
 async function useDb(env) { if (!env.DB) return null; if (!USE_T) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_hour (h INTEGER, kind TEXT, n REAL, c INTEGER, PRIMARY KEY (h, kind))').run(); USE_T = true; } return env.DB; }
+// Arguments for a text model. Gemma 4 can spend its whole answer on hidden reasoning, so that is switched off and it gets more room.
+export const textArgs = (model, messages, max, temperature) => /gemma-4/.test(model)
+  ? { messages, max_completion_tokens: Math.max(max * 2, 1200), temperature, chat_template_kwargs: { enable_thinking: false } }
+  : { messages, max_tokens: max, temperature };
 const HOUR = 3600e3, kvDay = () => 'ai:use:' + new Date().toISOString().slice(0, 10);
 export async function addUse(env, neurons, kind) {
   try {
@@ -205,7 +209,7 @@ Return JSON with keys:
 "body": 2 short lines in Bangla for the Facebook caption about why customers will love it (from the details only, no price).`;
   for (const m of TEXT_MODELS) {
     try {
-      const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 350, temperature: 0.8 });
+      const r = await env.AI.run(m, textArgs(m, [{ role: 'system', content: sys }, { role: 'user', content: user }], 350, 0.8));
       const out = aiOut(r);
       await addUse(env, textCost(m, r.usage, 450, 250), 'text');
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
@@ -375,7 +379,7 @@ Plan ${n} different background scene${n > 1 ? 's' : ''} and the look. Rules for 
 Return JSON: {"layout": "stage" | "split" | "hero", "mood": "light" | "deep" | "vivid", "accent": "#hex brand accent for headline and buttons, taken from or harmonising with the packaging", "kicker": "2-4 word English kicker in capitals such as PREMIUM CAT NUTRITION", "scenes": [${n} short English scene descriptions, 15-30 words each]}`;
   for (const m of TEXT_MODELS.slice(0, 2)) {
     try {
-      const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: 400, temperature: 0.9 });
+      const r = await env.AI.run(m, textArgs(m, [{ role: 'system', content: sys }, { role: 'user', content: user }], 400, 0.9));
       await addUse(env, textCost(m, r.usage, 500, 250), 'text');
       const out = aiOut(r);
       const js = JSON.parse((out.match(/\{[\s\S]*\}/) || ['{}'])[0]);
