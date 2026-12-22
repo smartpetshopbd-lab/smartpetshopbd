@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
   if (!(await verifyGithub(request))) return json({ ok: false, error: 'not allowed' }, 401);
   if (!env.DB) return json({ ok: true, due: false, why: 'no D1' });
   if (new URL(request.url).searchParams.get('log') === '1') { // for the workflow's debug output
-    let probe = 'no AI'; if (env.AI) { try { await env.AI.run('@cf/meta/llama-3.2-1b-instruct', { prompt: 'hi', max_tokens: 1 }); probe = 'ok'; } catch (e) { probe = String(e.message || e).slice(0, 160); } }
+    let probe = 'no AI'; if (env.AI) { try { await env.AI.run('@cf/google/gemma-4-26b-a4b-it', { messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }); probe = 'ok'; } catch (e) { probe = String(e.message || e).slice(0, 160); } }
     let use = []; try { use = ((await env.DB.prepare('SELECT day, j FROM ai_use ORDER BY day DESC LIMIT 5').all()).results || []).map(r => r.day + ' ' + r.j); } catch (e) {}
     return json({ ok: true, ai: { probe, use }, log: await getLog(env, 40) });
   }
