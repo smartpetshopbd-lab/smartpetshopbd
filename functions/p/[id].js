@@ -13,7 +13,7 @@ export async function onRequestGet({ request, env, params }) {
   const name = pname(p), cat = CAT[p.cat] || ['Pet Supplies', 'পেট সাপ্লাই'], url = `${PUBLIC}/p/${encodeURIComponent(p.id)}`;
   const desc0 = String(p.desc_en || p.desc_bn || '').replace(/\s+/g, ' ').trim();
   const title = `${name}${p.size ? ' ' + p.size : ''} Price in Bangladesh | Smart Pet Shop BD`;
-  const meta = `Buy original ${name}${p.size ? ' (' + p.size + ')' : ''}${p.brand ? ' by ' + p.brand : ''} at Smart Pet Shop BD, Mirpur, Dhaka. ৳${p.price}. Cash on delivery, home delivery all over Bangladesh. ${desc0}`.slice(0, 300);
+  const meta = `Buy original ${name}${p.size ? ' (' + p.size + ')' : ''}${p.brand ? ' by ' + p.brand : ''} at Smart Pet Shop BD, Dhaka. ৳${p.price}. Cash on delivery, home delivery all over Bangladesh. ${desc0}`.slice(0, 300);
   const stock = p.stock !== false;
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'Product', name, image: [img(p)], description: desc0.slice(0, 1000) || meta, sku: p.id, brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined, category: cat[0],
