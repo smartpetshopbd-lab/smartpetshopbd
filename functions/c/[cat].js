@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env, params }) {
   const list = (await products(env, request)).filter(p => p.cat === key).sort((a, b) => (b.stock !== false) - (a.stock !== false) || (b.pop || 0) - (a.pop || 0));
   const url = `${PUBLIC}/c/${key}`, brands = [...new Set(list.map(p => p.brand).filter(Boolean))].slice(0, 8);
   const title = `${c[0]} Price in Bangladesh (${new Date().getFullYear()}) | Smart Pet Shop BD`;
-  const meta = `Buy original ${c[0].toLowerCase()} online in Bangladesh: ${list.length} products${brands.length ? ' including ' + brands.join(', ') : ''}. Best price, cash on delivery, home delivery all over Bangladesh from Smart Pet Shop BD, Mirpur, Dhaka.`.slice(0, 300);
+  const meta = `Buy original ${c[0].toLowerCase()} online in Bangladesh: ${list.length} products${brands.length ? ' including ' + brands.join(', ') : ''}. Best price, cash on delivery, home delivery all over Bangladesh from Smart Pet Shop BD, Dhaka.`.slice(0, 300);
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'CollectionPage', name: title, url, description: meta, isPartOf: { '@id': PUBLIC + '/#site' } },
     { '@type': 'ItemList', itemListElement: list.slice(0, 100).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${PUBLIC}/p/${encodeURIComponent(p.id)}`, name: pname(p) })) },
